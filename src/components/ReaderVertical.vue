@@ -95,33 +95,4 @@ onBeforeUnmount(() => {
   </div>
 </template>
 
-<style scoped>
-.scroller {
-  position: absolute;
-  inset: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  -webkit-user-select: none;
-  user-select: none;
-}
-.vpage {
-  position: relative;
-  width: min(100%, 900px);
-  margin: 0 auto;
-}
-.vpage img {
-  width: 100%;
-  height: 100%;
-  display: block;
-  -webkit-touch-callout: none;
-}
-.ph {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: #555;
-  font-size: 14px;
-}
-</style>
+<style scoped src="../styles/components/ReaderVertical.css"></style>

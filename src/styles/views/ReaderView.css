@@ -1,0 +1,143 @@
+.reader {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #000;
+  color: #fff;
+}
+.center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+}
+.bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgb(10 22 44 / 0.88);
+  backdrop-filter: blur(16px);
+}
+.top {
+  top: 0;
+  padding: env(safe-area-inset-top) max(4px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left));
+  min-height: 56px;
+}
+.top h1 {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bottom {
+  bottom: 0;
+  gap: 12px;
+  padding: 10px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+.count {
+  flex: none;
+  min-width: 68px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.bottom input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  accent-color: #fff;
+}
+.panel {
+  position: absolute;
+  top: calc(60px + env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  width: min(300px, calc(100% - 16px));
+  padding: 4px 14px 14px;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.4);
+}
+.label {
+  margin: 10px 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.segmented button {
+  min-height: 40px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.segmented button.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 14px;
+}
+.exit {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgb(10 22 44 / 0.6);
+  color: #fff;
+  opacity: 0.7;
+}
+.finish {
+  position: absolute;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.6);
+  transition: bottom 0.15s;
+}
+.finish.raised {
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.15s;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}

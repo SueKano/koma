@@ -22,23 +22,4 @@ const label = computed(() => {
   <span class="status" :class="title.estado"><i v-if="title.estado === 'sin_leer'" class="dot" />{{ label }}</span>
 </template>
 
-<style scoped>
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #3f6fe0;
-}
-.sin_leer {
-  color: var(--text);
-}
-</style>
+<style scoped src="../styles/components/StatusBadge.css"></style>

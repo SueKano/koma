@@ -1,0 +1,73 @@
+.intro,
+.summary {
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+.list {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  max-height: 40dvh;
+  overflow-y: auto;
+  font-size: 13.5px;
+}
+.list li {
+  display: flex;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 0.5px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.dups li {
+  display: block;
+}
+.state {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+.ok .state {
+  color: var(--ok);
+}
+.error .state,
+.error small {
+  color: var(--danger);
+}
+.pendiente .file,
+.omitido .file {
+  color: var(--muted);
+}
+.file {
+  min-width: 0;
+}
+.file small {
+  display: block;
+  font-size: 12px;
+}
+.spinner.small {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
+.actions {
+  display: grid;
+  gap: 8px;
+}
+.note {
+  font-size: 13px;
+  text-align: center;
+}

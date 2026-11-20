@@ -11,20 +11,4 @@ const { url } = useCover(el, () => props.titleId)
   <span ref="el" class="thumb"><img v-if="url" :src="url" alt="" draggable="false" /></span>
 </template>
 
-<style scoped>
-.thumb {
-  display: block;
-  flex: none;
-  width: 54px;
-  aspect-ratio: 2 / 3;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--surface-2);
-}
-.thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-</style>
+<style scoped src="../styles/components/CoverThumb.css"></style>
