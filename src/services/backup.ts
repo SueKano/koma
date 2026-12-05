@@ -11,6 +11,7 @@ import { ESTADOS, normalizeTags, repo, type Estado, type Title } from '../db'
 import { duplicateKey } from './import'
 import { buildZip, readEntryBlob, readZipEntries, ZipError, type ZipEntry, type ZipInput } from './zip'
 
+// Identificador heredado: no cambiarlo o las copias ya exportadas dejarían de importarse.
 const FORMAT = 'lector-doujins-backup'
 const VERSION = 1
 
@@ -54,7 +55,7 @@ function stamp(): string {
 
 export async function exportMetadata(): Promise<{ blob: Blob; fileName: string }> {
   const titles = await repo.getAll()
-  return { blob: await manifestBlob(false, titles), fileName: `lector-metadatos-${stamp()}.json` }
+  return { blob: await manifestBlob(false, titles), fileName: `koma-metadatos-${stamp()}.json` }
 }
 
 export async function exportFull(onProgress?: Progress): Promise<{ blob: Blob; fileName: string }> {
@@ -70,7 +71,7 @@ export async function exportFull(onProgress?: Progress): Promise<{ blob: Blob; f
     inputs.push({ name: `files/${t.id}.cbz`, data: file })
   }
   const blob = await buildZip(inputs, onProgress)
-  return { blob, fileName: `lector-copia-${stamp()}.zip` }
+  return { blob, fileName: `koma-copia-${stamp()}.zip` }
 }
 
 /** Descarga un blob como archivo (carpeta Descargas en Android). */

@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Lector de doujins',
-        short_name: 'Lector',
+        name: 'Koma',
+        short_name: 'Koma',
         description: 'Biblioteca y lector personal de CBZ, 100 % offline.',
         lang: 'es',
         start_url: './',

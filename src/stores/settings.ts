@@ -11,6 +11,7 @@ interface Settings {
   installHintDismissed: boolean
 }
 
+// Clave heredada: no cambiarla o se perderían los ajustes guardados.
 const KEY = 'lector:settings'
 const DEFAULTS: Settings = {
   modo: 'paginado',

@@ -10,6 +10,7 @@ export class AppDB extends Dexie {
   covers!: EntityTable<Cover, 'titleId'>
   files!: EntityTable<StoredFile, 'titleId'>
 
+  // Nombre heredado del proyecto: no cambiarlo o la app abriría una base vacía.
   constructor(name = 'lector-doujins') {
     super(name)
     // Para cambiar el esquema: añadir this.version(2).stores({...}).upgrade(...)

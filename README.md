@@ -1,4 +1,4 @@
-# Lector de doujins
+# Koma
 
 PWA personal para leer archivos `.cbz` / `.zip` propios, 100 % offline. Todo se guarda en el dispositivo (IndexedDB); no hay backend ni peticiones externas.
 
