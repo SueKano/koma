@@ -33,15 +33,19 @@ async function refreshStorage() {
   storage.value = await getStorageInfo()
 }
 
+function onProgress(done: number, total: number) {
+  progress.value = total ? done / total : 1
+}
+
 onMounted(() => {
   void library.load()
   void refreshStorage()
 })
 
 async function pedirPersistencia() {
-  const ok = await requestPersistence()
+  const granted = await requestPersistence()
   await refreshStorage()
-  ui.toast(ok ? 'Almacenamiento persistente activado' : 'El navegador no lo ha concedido. Prueba tras instalar la app.')
+  ui.toast(granted ? 'Almacenamiento persistente activado' : 'El navegador no lo ha concedido. Prueba tras instalar la app.')
 }
 
 async function exportar(completo: boolean) {
@@ -50,44 +54,44 @@ async function exportar(completo: boolean) {
   progress.value = 0
   mensaje.value = ''
   try {
-    const { blob, fileName } = completo
-      ? await exportFull((done, total) => (progress.value = total ? done / total : 1))
-      : await exportMetadata()
+    const { blob, fileName } = completo ? await exportFull(onProgress) : await exportMetadata()
     downloadBlob(blob, fileName)
     mensaje.value = `Copia generada: ${fileName} (${formatBytes(blob.size)}). Revisa tus descargas.`
-  } catch (e) {
-    mensaje.value = `No se pudo exportar: ${errorMessage(e)}`
+  } catch (error) {
+    mensaje.value = `No se pudo exportar: ${errorMessage(error)}`
   } finally {
     busy.value = ''
   }
 }
 
-async function onBackupFile(e: Event) {
-  const input = e.target as HTMLInputElement
+async function onBackupFile(event: Event) {
+  const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
   mensaje.value = ''
   try {
     backup.value = await readBackup(file)
-  } catch (err) {
-    mensaje.value = `No se pudo abrir la copia: ${errorMessage(err)}`
+  } catch (error) {
+    mensaje.value = `No se pudo abrir la copia: ${errorMessage(error)}`
   }
 }
 
 async function restaurar(mode: RestoreMode) {
-  const b = backup.value
+  const selected = backup.value
   backup.value = null
-  if (!b || busy.value) return
+  if (!selected || busy.value) return
   busy.value = 'Restaurando…'
   progress.value = 0
   try {
-    const r = await restoreBackup(b, mode, (done, total) => (progress.value = total ? done / total : 1))
-    const partes = [`${r.anadidos} añadidos`, `${r.actualizados} actualizados`]
-    if (r.omitidos) partes.push(`${r.omitidos} omitidos${b.completo ? '' : ' (no están en este dispositivo)'}`)
+    const result = await restoreBackup(selected, mode, onProgress)
+    const partes = [`${result.anadidos} añadidos`, `${result.actualizados} actualizados`]
+    if (result.omitidos) {
+      partes.push(`${result.omitidos} omitidos${selected.completo ? '' : ' (no están en este dispositivo)'}`)
+    }
     mensaje.value = `Restauración terminada: ${partes.join(', ')}.`
-  } catch (e) {
-    mensaje.value = `La restauración falló: ${errorMessage(e)}`
+  } catch (error) {
+    mensaje.value = `La restauración falló: ${errorMessage(error)}`
   } finally {
     busy.value = ''
     await library.load(true)
@@ -95,8 +99,8 @@ async function restaurar(mode: RestoreMode) {
   }
 }
 
-function fecha(ms: number) {
-  return ms ? new Date(ms).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' }) : 'fecha desconocida'
+function fecha(epochMs: number) {
+  return epochMs ? new Date(epochMs).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' }) : 'fecha desconocida'
 }
 </script>
 

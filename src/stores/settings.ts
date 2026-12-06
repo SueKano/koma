@@ -12,7 +12,7 @@ interface Settings {
 }
 
 // Clave heredada: no cambiarla o se perderían los ajustes guardados.
-const KEY = 'lector:settings'
+const STORAGE_KEY = 'lector:settings'
 const DEFAULTS: Settings = {
   modo: 'paginado',
   direccion: 'ltr',
@@ -22,7 +22,7 @@ const DEFAULTS: Settings = {
 
 function load(): Settings {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Settings>
     return {
       modo: raw.modo === 'vertical' ? 'vertical' : 'paginado',
       direccion: raw.direccion === 'rtl' ? 'rtl' : 'ltr',
@@ -37,12 +37,12 @@ function load(): Settings {
 /** Preferencias de la app (pequeñas: viven en localStorage). */
 export const useSettingsStore = defineStore('settings', () => {
   const state = reactive(load())
-  watch(state, (s) => {
+  watch(state, (settings) => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(s))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
     } catch {
       /* almacenamiento no disponible */
     }
   })
-  return { ...toRefs(state) }
+  return toRefs(state)
 })

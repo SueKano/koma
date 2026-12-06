@@ -18,22 +18,22 @@ const DEFAULT_RATIO = 0.7
 const scroller = ref<HTMLElement | null>(null)
 /** Proporción real (ancho/alto) de las páginas ya vistas: mantiene estable el scroll. */
 const ratios = reactive(new Map<number, number>())
-const near = new Set<number>()
+const nearPages = new Set<number>()
 let nearObserver: IntersectionObserver | undefined
 let currentObserver: IntersectionObserver | undefined
 
-function pageEl(i: number): HTMLElement | undefined {
-  return scroller.value?.children[i] as HTMLElement | undefined
-}
-
-function scrollToPage(i: number) {
-  pageEl(i)?.scrollIntoView({ block: 'start' })
+function scrollToPage(index: number) {
+  scroller.value?.children[index]?.scrollIntoView({ block: 'start' })
 }
 defineExpose({ scrollToPage })
 
-function onLoad(i: number, e: Event) {
-  const img = e.target as HTMLImageElement
-  if (img.naturalWidth && img.naturalHeight) ratios.set(i, img.naturalWidth / img.naturalHeight)
+function pageIndex(entry: IntersectionObserverEntry): number {
+  return Number((entry.target as HTMLElement).dataset.index)
+}
+
+function onLoad(index: number, event: Event) {
+  const img = event.target as HTMLImageElement
+  if (img.naturalWidth && img.naturalHeight) ratios.set(index, img.naturalWidth / img.naturalHeight)
 }
 
 onMounted(() => {
@@ -43,27 +43,27 @@ onMounted(() => {
 
   nearObserver = new IntersectionObserver(
     (entries) => {
-      for (const e of entries) {
-        const i = Number((e.target as HTMLElement).dataset.index)
-        if (e.isIntersecting) near.add(i)
-        else near.delete(i)
+      for (const entry of entries) {
+        const index = pageIndex(entry)
+        if (entry.isIntersecting) nearPages.add(index)
+        else nearPages.delete(index)
       }
-      emit('near', [...near].sort((a, b) => a - b))
+      emit('near', [...nearPages].sort((a, b) => a - b))
     },
     { root, rootMargin: '150% 0px' },
   )
   // Una línea a media pantalla: la página que la cruza es la actual.
   currentObserver = new IntersectionObserver(
     (entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) emit('page', Number((e.target as HTMLElement).dataset.index))
+      for (const entry of entries) {
+        if (entry.isIntersecting) emit('page', pageIndex(entry))
       }
     },
     { root, rootMargin: '-50% 0px -50% 0px' },
   )
-  for (const el of root.children) {
-    nearObserver.observe(el)
-    currentObserver.observe(el)
+  for (const pageElement of root.children) {
+    nearObserver.observe(pageElement)
+    currentObserver.observe(pageElement)
   }
 })
 
@@ -76,21 +76,21 @@ onBeforeUnmount(() => {
 <template>
   <div ref="scroller" class="scroller" @click="emit('toggleUi')">
     <div
-      v-for="n in total"
-      :key="n"
+      v-for="(pageNumber, index) in total"
+      :key="index"
       class="vpage"
-      :data-index="n - 1"
-      :style="{ aspectRatio: String(ratios.get(n - 1) ?? DEFAULT_RATIO) }"
+      :data-index="index"
+      :style="{ aspectRatio: String(ratios.get(index) ?? DEFAULT_RATIO) }"
     >
       <img
-        v-if="urls.get(n - 1) && !failed.has(n - 1)"
-        :src="urls.get(n - 1)"
-        :alt="`Página ${n}`"
+        v-if="urls.get(index) && !failed.has(index)"
+        :src="urls.get(index)"
+        :alt="`Página ${pageNumber}`"
         draggable="false"
-        @load="onLoad(n - 1, $event)"
-        @error="emit('error', n - 1)"
+        @load="onLoad(index, $event)"
+        @error="emit('error', index)"
       />
-      <span v-else class="ph">{{ failed.has(n - 1) ? 'No se pudo cargar esta página.' : n }}</span>
+      <span v-else class="ph">{{ failed.has(index) ? 'No se pudo cargar esta página.' : pageNumber }}</span>
     </div>
   </div>
 </template>

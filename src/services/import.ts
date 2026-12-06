@@ -17,20 +17,17 @@ export function duplicateKey(nombreArchivo: string, tamanoBytes: number): string
   return `${nombreArchivo.toLowerCase()}\u0000${tamanoBytes}`
 }
 
-export function errorMessage(e: unknown): string {
-  if (e instanceof ZipError) return e.message
-  if (e instanceof DOMException && e.name === 'QuotaExceededError') {
-    return 'No queda espacio de almacenamiento en el dispositivo.'
-  }
+export function errorMessage(error: unknown): string {
+  if (error instanceof ZipError) return error.message
   // Dexie envuelve el error de cuota en su propio tipo.
-  const inner = (e as { inner?: { name?: string } } | null)?.inner
-  if ((e as Error | null)?.name === 'QuotaExceededError' || inner?.name === 'QuotaExceededError') {
+  const { name, inner } = (error ?? {}) as { name?: string; inner?: { name?: string } }
+  if (name === 'QuotaExceededError' || inner?.name === 'QuotaExceededError') {
     return 'No queda espacio de almacenamiento en el dispositivo.'
   }
-  if (e instanceof DOMException && e.name === 'NotReadableError') {
+  if (error instanceof DOMException && name === 'NotReadableError') {
     return 'No se pudo leer el archivo (¿se ha movido o borrado?).'
   }
-  return e instanceof Error && e.message ? e.message : 'Error desconocido.'
+  return error instanceof Error && error.message ? error.message : 'Error desconocido.'
 }
 
 export async function importFile(file: File): Promise<Title> {
@@ -40,12 +37,7 @@ export async function importFile(file: File): Promise<Title> {
   const cbz = await openCbz(file)
 
   // Si la primera página no se puede decodificar se importa igualmente, sin portada.
-  let cover: Blob | undefined
-  try {
-    cover = await makeCover(await cbz.pageBlob(0))
-  } catch {
-    cover = undefined
-  }
+  const cover = await cbz.pageBlob(0).then(makeCover).catch(() => undefined)
 
   const title: Title = {
     id: crypto.randomUUID(),
@@ -62,7 +54,7 @@ export async function importFile(file: File): Promise<Title> {
   return title
 }
 
-const nextFrame = () => new Promise<void>((r) => setTimeout(r, 0))
+const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 /**
  * Cola secuencial: nunca hay más de un archivo en proceso (memoria del móvil).
@@ -81,9 +73,9 @@ export async function runImportQueue(
     try {
       onImported(await importFile(files[i]))
       item.status = 'ok'
-    } catch (e) {
+    } catch (error) {
       item.status = 'error'
-      item.error = errorMessage(e)
+      item.error = errorMessage(error)
     }
   }
 }

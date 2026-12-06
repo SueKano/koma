@@ -34,17 +34,26 @@ const SIG_EOCD64 = 0x06064b50
 const SIG_EOCD64_LOCATOR = 0x07064b50
 const U32_MAX = 0xffffffff
 const U16_MAX = 0xffff
+const FLAG_UTF8 = 0x800
+const ZIP64_EXTRA_ID = 0x0001
 
-async function view(blob: Blob, start: number, end: number): Promise<DataView> {
+// Tamaño fijo de cada estructura, sin nombre, campo extra ni comentario.
+const LOCAL_HEADER_SIZE = 30
+const CENTRAL_HEADER_SIZE = 46
+const EOCD_SIZE = 22
+const EOCD64_SIZE = 56
+const EOCD64_LOCATOR_SIZE = 20
+
+async function readView(blob: Blob, start: number, end: number): Promise<DataView> {
   return new DataView(await blob.slice(start, end).arrayBuffer())
 }
 
 function decodeName(bytes: Uint8Array, utf8Flag: boolean): string {
   if (utf8Flag) return new TextDecoder('utf-8').decode(bytes)
   // Sin flag UTF-8 el nombre puede venir en cualquier codificación antigua.
-  for (const enc of ['utf-8', 'shift_jis']) {
+  for (const encoding of ['utf-8', 'shift_jis']) {
     try {
-      return new TextDecoder(enc, { fatal: true }).decode(bytes)
+      return new TextDecoder(encoding, { fatal: true }).decode(bytes)
     } catch {
       /* probar la siguiente */
     }
@@ -54,88 +63,86 @@ function decodeName(bytes: Uint8Array, utf8Flag: boolean): string {
 
 /** Lee el directorio central y devuelve todas las entradas del zip. */
 export async function readZipEntries(blob: Blob): Promise<ZipEntry[]> {
-  const total = blob.size
-  if (total < 22) throw new ZipError('El archivo no es un zip válido.')
+  if (blob.size < EOCD_SIZE) throw new ZipError('El archivo no es un zip válido.')
 
   // El EOCD está al final, seguido como mucho de un comentario de 64 KiB.
-  const tailLen = Math.min(total, 22 + U16_MAX)
-  const tailStart = total - tailLen
-  const tail = await view(blob, tailStart, total)
-  let eocd = -1
-  for (let i = tailLen - 22; i >= 0; i--) {
-    if (tail.getUint32(i, true) === SIG_EOCD) {
-      eocd = i
+  const tailLength = Math.min(blob.size, EOCD_SIZE + U16_MAX)
+  const tailStart = blob.size - tailLength
+  const tail = await readView(blob, tailStart, blob.size)
+  let eocdPos = -1
+  for (let pos = tailLength - EOCD_SIZE; pos >= 0; pos--) {
+    if (tail.getUint32(pos, true) === SIG_EOCD) {
+      eocdPos = pos
       break
     }
   }
-  if (eocd < 0) throw new ZipError('El archivo no es un zip válido o está dañado.')
+  if (eocdPos < 0) throw new ZipError('El archivo no es un zip válido o está dañado.')
 
-  let count = tail.getUint16(eocd + 10, true)
-  let cdSize = tail.getUint32(eocd + 12, true)
-  let cdOffset = tail.getUint32(eocd + 16, true)
+  let entryCount = tail.getUint16(eocdPos + 10, true)
+  let directorySize = tail.getUint32(eocdPos + 12, true)
+  let directoryOffset = tail.getUint32(eocdPos + 16, true)
 
-  if (count === U16_MAX || cdSize === U32_MAX || cdOffset === U32_MAX) {
-    const locPos = tailStart + eocd - 20
-    if (locPos >= 0) {
-      const loc = await view(blob, locPos, locPos + 20)
-      if (loc.getUint32(0, true) === SIG_EOCD64_LOCATOR) {
-        const pos = Number(loc.getBigUint64(8, true))
-        const e = await view(blob, pos, pos + 56)
-        if (e.byteLength === 56 && e.getUint32(0, true) === SIG_EOCD64) {
-          count = Number(e.getBigUint64(32, true))
-          cdSize = Number(e.getBigUint64(40, true))
-          cdOffset = Number(e.getBigUint64(48, true))
+  if (entryCount === U16_MAX || directorySize === U32_MAX || directoryOffset === U32_MAX) {
+    const locatorPos = tailStart + eocdPos - EOCD64_LOCATOR_SIZE
+    if (locatorPos >= 0) {
+      const locator = await readView(blob, locatorPos, locatorPos + EOCD64_LOCATOR_SIZE)
+      if (locator.getUint32(0, true) === SIG_EOCD64_LOCATOR) {
+        const eocd64Pos = Number(locator.getBigUint64(8, true))
+        const eocd64 = await readView(blob, eocd64Pos, eocd64Pos + EOCD64_SIZE)
+        if (eocd64.byteLength === EOCD64_SIZE && eocd64.getUint32(0, true) === SIG_EOCD64) {
+          entryCount = Number(eocd64.getBigUint64(32, true))
+          directorySize = Number(eocd64.getBigUint64(40, true))
+          directoryOffset = Number(eocd64.getBigUint64(48, true))
         }
       }
     }
   }
 
-  if (cdOffset + cdSize > total) throw new ZipError('El zip está dañado (directorio incompleto).')
+  if (directoryOffset + directorySize > blob.size) throw new ZipError('El zip está dañado (directorio incompleto).')
 
-  const cd = await view(blob, cdOffset, cdOffset + cdSize)
-  const bytes = new Uint8Array(cd.buffer)
+  const directory = await readView(blob, directoryOffset, directoryOffset + directorySize)
+  const directoryBytes = new Uint8Array(directory.buffer)
   const entries: ZipEntry[] = []
-  let p = 0
-  while (p + 46 <= cd.byteLength && cd.getUint32(p, true) === SIG_CENTRAL) {
-    const flags = cd.getUint16(p + 8, true)
-    const method = cd.getUint16(p + 10, true)
-    const crc = cd.getUint32(p + 16, true)
-    let compressedSize = cd.getUint32(p + 20, true)
-    let size = cd.getUint32(p + 24, true)
-    const nameLen = cd.getUint16(p + 28, true)
-    const extraLen = cd.getUint16(p + 30, true)
-    const commentLen = cd.getUint16(p + 32, true)
-    let headerOffset = cd.getUint32(p + 42, true)
-    const nameStart = p + 46
-    const extraStart = nameStart + nameLen
-    const next = extraStart + extraLen + commentLen
-    if (next > cd.byteLength) break
+  let pos = 0
+  while (pos + CENTRAL_HEADER_SIZE <= directory.byteLength && directory.getUint32(pos, true) === SIG_CENTRAL) {
+    const flags = directory.getUint16(pos + 8, true)
+    const method = directory.getUint16(pos + 10, true)
+    const crc = directory.getUint32(pos + 16, true)
+    let compressedSize = directory.getUint32(pos + 20, true)
+    let size = directory.getUint32(pos + 24, true)
+    const nameLength = directory.getUint16(pos + 28, true)
+    const extraLength = directory.getUint16(pos + 30, true)
+    const commentLength = directory.getUint16(pos + 32, true)
+    let headerOffset = directory.getUint32(pos + 42, true)
+    const nameStart = pos + CENTRAL_HEADER_SIZE
+    const extraStart = nameStart + nameLength
+    const extraEnd = extraStart + extraLength
+    const nextPos = extraEnd + commentLength
+    if (nextPos > directory.byteLength) break
 
     // Campo extra ZIP64: solo trae los valores que desbordaron en la cabecera.
-    let x = extraStart
-    while (x + 4 <= extraStart + extraLen) {
-      const id = cd.getUint16(x, true)
-      const len = cd.getUint16(x + 2, true)
-      if (id === 0x0001) {
-        let q = x + 4
-        const end = Math.min(q + len, extraStart + extraLen)
-        if (size === U32_MAX && q + 8 <= end) {
-          size = Number(cd.getBigUint64(q, true))
-          q += 8
+    let fieldPos = extraStart
+    while (fieldPos + 4 <= extraEnd) {
+      const fieldId = directory.getUint16(fieldPos, true)
+      const fieldLength = directory.getUint16(fieldPos + 2, true)
+      if (fieldId === ZIP64_EXTRA_ID) {
+        let valuePos = fieldPos + 4
+        const fieldEnd = Math.min(valuePos + fieldLength, extraEnd)
+        const fromZip64 = (value: number) => {
+          if (value !== U32_MAX || valuePos + 8 > fieldEnd) return value
+          const wide = Number(directory.getBigUint64(valuePos, true))
+          valuePos += 8
+          return wide
         }
-        if (compressedSize === U32_MAX && q + 8 <= end) {
-          compressedSize = Number(cd.getBigUint64(q, true))
-          q += 8
-        }
-        if (headerOffset === U32_MAX && q + 8 <= end) {
-          headerOffset = Number(cd.getBigUint64(q, true))
-        }
+        size = fromZip64(size)
+        compressedSize = fromZip64(compressedSize)
+        headerOffset = fromZip64(headerOffset)
       }
-      x += 4 + len
+      fieldPos += 4 + fieldLength
     }
 
     entries.push({
-      name: decodeName(bytes.subarray(nameStart, extraStart), (flags & 0x800) !== 0),
+      name: decodeName(directoryBytes.subarray(nameStart, extraStart), (flags & FLAG_UTF8) !== 0),
       method,
       flags,
       crc,
@@ -143,10 +150,10 @@ export async function readZipEntries(blob: Blob): Promise<ZipEntry[]> {
       size,
       headerOffset,
     })
-    p = next
+    pos = nextPos
   }
 
-  if (entries.length === 0 && count > 0) {
+  if (entries.length === 0 && entryCount > 0) {
     throw new ZipError('El zip está dañado (no se pudo leer su índice).')
   }
   return entries
@@ -154,11 +161,11 @@ export async function readZipEntries(blob: Blob): Promise<ZipEntry[]> {
 
 async function dataRange(blob: Blob, entry: ZipEntry): Promise<[number, number]> {
   if (entry.flags & 1) throw new ZipError('El zip está protegido con contraseña.')
-  const h = await view(blob, entry.headerOffset, entry.headerOffset + 30)
-  if (h.byteLength < 30 || h.getUint32(0, true) !== SIG_LOCAL) {
+  const header = await readView(blob, entry.headerOffset, entry.headerOffset + LOCAL_HEADER_SIZE)
+  if (header.byteLength < LOCAL_HEADER_SIZE || header.getUint32(0, true) !== SIG_LOCAL) {
     throw new ZipError(`Entrada dañada: ${entry.name}`)
   }
-  const start = entry.headerOffset + 30 + h.getUint16(26, true) + h.getUint16(28, true)
+  const start = entry.headerOffset + LOCAL_HEADER_SIZE + header.getUint16(26, true) + header.getUint16(28, true)
   const end = start + entry.compressedSize
   if (end > blob.size) throw new ZipError(`Entrada truncada: ${entry.name}`)
   return [start, end]
@@ -174,39 +181,39 @@ export async function readEntryBlob(blob: Blob, entry: ZipEntry, type = ''): Pro
   if (entry.method !== 8) {
     throw new ZipError(`Método de compresión no soportado en ${entry.name}`)
   }
-  const raw = new Uint8Array(await blob.slice(start, end).arrayBuffer())
-  let data: Uint8Array
+  const compressed = new Uint8Array(await blob.slice(start, end).arrayBuffer())
+  let inflated: Uint8Array
   try {
-    data = inflateSync(raw, entry.size > 0 ? { out: new Uint8Array(entry.size) } : undefined)
+    inflated = inflateSync(compressed, entry.size > 0 ? { out: new Uint8Array(entry.size) } : undefined)
   } catch {
     throw new ZipError(`No se pudo descomprimir ${entry.name}`)
   }
-  return new Blob([data as Uint8Array<ArrayBuffer>], { type })
+  return new Blob([inflated as Uint8Array<ArrayBuffer>], { type })
 }
 
 // ───────────────────────────── Escritura ─────────────────────────────
 
 const CRC_TABLE = (() => {
-  const t = new Uint32Array(256)
-  for (let n = 0; n < 256; n++) {
-    let c = n
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-    t[n] = c
+  const table = new Uint32Array(256)
+  for (let byte = 0; byte < 256; byte++) {
+    let crc = byte
+    for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1
+    table[byte] = crc
   }
-  return t
+  return table
 })()
 
 const CRC_CHUNK = 4 * 1024 * 1024
 
 /** CRC-32 de un Blob leyéndolo por trozos (memoria acotada). */
-export async function crc32OfBlob(blob: Blob, onBytes?: (n: number) => void): Promise<number> {
-  let c = 0xffffffff
+async function crc32OfBlob(blob: Blob, onBytes: (byteCount: number) => void): Promise<number> {
+  let crc = 0xffffffff
   for (let pos = 0; pos < blob.size; pos += CRC_CHUNK) {
     const chunk = new Uint8Array(await blob.slice(pos, pos + CRC_CHUNK).arrayBuffer())
-    for (let i = 0; i < chunk.length; i++) c = CRC_TABLE[(c ^ chunk[i]) & 0xff] ^ (c >>> 8)
-    onBytes?.(chunk.length)
+    for (let i = 0; i < chunk.length; i++) crc = CRC_TABLE[(crc ^ chunk[i]) & 0xff] ^ (crc >>> 8)
+    onBytes(chunk.length)
   }
-  return (c ^ 0xffffffff) >>> 0
+  return (crc ^ 0xffffffff) >>> 0
 }
 
 export interface ZipInput {
@@ -214,9 +221,9 @@ export interface ZipInput {
   data: Blob
 }
 
-function dosDateTime(d: Date): [number, number] {
-  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)
-  const date = ((Math.max(d.getFullYear(), 1980) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()
+function dosDateTime(when: Date): [number, number] {
+  const time = (when.getHours() << 11) | (when.getMinutes() << 5) | (when.getSeconds() >> 1)
+  const date = ((Math.max(when.getFullYear(), 1980) - 1980) << 9) | ((when.getMonth() + 1) << 5) | when.getDate()
   return [time, date]
 }
 
@@ -228,90 +235,91 @@ export async function buildZip(
   inputs: ZipInput[],
   onProgress?: (bytesDone: number, bytesTotal: number) => void,
 ): Promise<Blob> {
-  const bytesTotal = inputs.reduce((n, i) => n + i.data.size, 0)
+  const bytesTotal = inputs.reduce((sum, input) => sum + input.data.size, 0)
   let bytesDone = 0
   const [time, date] = dosDateTime(new Date())
-  const enc = new TextEncoder()
+  const encoder = new TextEncoder()
   const parts: BlobPart[] = []
-  const central: Uint8Array<ArrayBuffer>[] = []
+  const centralHeaders: Uint8Array<ArrayBuffer>[] = []
   let offset = 0
+  let directorySize = 0
 
   for (const input of inputs) {
-    const name = enc.encode(input.name)
+    const name = encoder.encode(input.name)
     const size = input.data.size
-    const crc = await crc32OfBlob(input.data, (n) => {
-      bytesDone += n
+    const crc = await crc32OfBlob(input.data, (byteCount) => {
+      bytesDone += byteCount
       onProgress?.(bytesDone, bytesTotal)
     })
 
-    const local = new Uint8Array(30 + name.length + 20)
-    const lv = new DataView(local.buffer)
-    lv.setUint32(0, SIG_LOCAL, true)
-    lv.setUint16(4, 45, true)
-    lv.setUint16(6, 0x800, true) // nombres en UTF-8
-    lv.setUint16(8, 0, true) // store
-    lv.setUint16(10, time, true)
-    lv.setUint16(12, date, true)
-    lv.setUint32(14, crc, true)
-    lv.setUint32(18, U32_MAX, true)
-    lv.setUint32(22, U32_MAX, true)
-    lv.setUint16(26, name.length, true)
-    lv.setUint16(28, 20, true)
-    local.set(name, 30)
-    let x = 30 + name.length
-    lv.setUint16(x, 0x0001, true)
-    lv.setUint16(x + 2, 16, true)
-    lv.setBigUint64(x + 4, BigInt(size), true)
-    lv.setBigUint64(x + 12, BigInt(size), true)
+    const local = new Uint8Array(LOCAL_HEADER_SIZE + name.length + 20)
+    const localView = new DataView(local.buffer)
+    localView.setUint32(0, SIG_LOCAL, true)
+    localView.setUint16(4, 45, true)
+    localView.setUint16(6, FLAG_UTF8, true)
+    localView.setUint16(8, 0, true) // store
+    localView.setUint16(10, time, true)
+    localView.setUint16(12, date, true)
+    localView.setUint32(14, crc, true)
+    localView.setUint32(18, U32_MAX, true)
+    localView.setUint32(22, U32_MAX, true)
+    localView.setUint16(26, name.length, true)
+    localView.setUint16(28, 20, true)
+    local.set(name, LOCAL_HEADER_SIZE)
+    const localExtra = LOCAL_HEADER_SIZE + name.length
+    localView.setUint16(localExtra, ZIP64_EXTRA_ID, true)
+    localView.setUint16(localExtra + 2, 16, true)
+    localView.setBigUint64(localExtra + 4, BigInt(size), true)
+    localView.setBigUint64(localExtra + 12, BigInt(size), true)
 
-    const cen = new Uint8Array(46 + name.length + 28)
-    const cv = new DataView(cen.buffer)
-    cv.setUint32(0, SIG_CENTRAL, true)
-    cv.setUint16(4, 45, true)
-    cv.setUint16(6, 45, true)
-    cv.setUint16(8, 0x800, true)
-    cv.setUint16(10, 0, true)
-    cv.setUint16(12, time, true)
-    cv.setUint16(14, date, true)
-    cv.setUint32(16, crc, true)
-    cv.setUint32(20, U32_MAX, true)
-    cv.setUint32(24, U32_MAX, true)
-    cv.setUint16(28, name.length, true)
-    cv.setUint16(30, 28, true)
-    cv.setUint32(42, U32_MAX, true)
-    cen.set(name, 46)
-    x = 46 + name.length
-    cv.setUint16(x, 0x0001, true)
-    cv.setUint16(x + 2, 24, true)
-    cv.setBigUint64(x + 4, BigInt(size), true)
-    cv.setBigUint64(x + 12, BigInt(size), true)
-    cv.setBigUint64(x + 20, BigInt(offset), true)
+    const central = new Uint8Array(CENTRAL_HEADER_SIZE + name.length + 28)
+    const centralView = new DataView(central.buffer)
+    centralView.setUint32(0, SIG_CENTRAL, true)
+    centralView.setUint16(4, 45, true)
+    centralView.setUint16(6, 45, true)
+    centralView.setUint16(8, FLAG_UTF8, true)
+    centralView.setUint16(10, 0, true)
+    centralView.setUint16(12, time, true)
+    centralView.setUint16(14, date, true)
+    centralView.setUint32(16, crc, true)
+    centralView.setUint32(20, U32_MAX, true)
+    centralView.setUint32(24, U32_MAX, true)
+    centralView.setUint16(28, name.length, true)
+    centralView.setUint16(30, 28, true)
+    centralView.setUint32(42, U32_MAX, true)
+    central.set(name, CENTRAL_HEADER_SIZE)
+    const centralExtra = CENTRAL_HEADER_SIZE + name.length
+    centralView.setUint16(centralExtra, ZIP64_EXTRA_ID, true)
+    centralView.setUint16(centralExtra + 2, 24, true)
+    centralView.setBigUint64(centralExtra + 4, BigInt(size), true)
+    centralView.setBigUint64(centralExtra + 12, BigInt(size), true)
+    centralView.setBigUint64(centralExtra + 20, BigInt(offset), true)
 
     parts.push(local, input.data)
-    central.push(cen)
+    centralHeaders.push(central)
     offset += local.length + size
+    directorySize += central.length
   }
 
-  const cdOffset = offset
-  const cdSize = central.reduce((n, c) => n + c.length, 0)
-  const end = new Uint8Array(56 + 20 + 22)
-  const ev = new DataView(end.buffer)
-  ev.setUint32(0, SIG_EOCD64, true)
-  ev.setBigUint64(4, 44n, true)
-  ev.setUint16(12, 45, true)
-  ev.setUint16(14, 45, true)
-  ev.setBigUint64(24, BigInt(inputs.length), true)
-  ev.setBigUint64(32, BigInt(inputs.length), true)
-  ev.setBigUint64(40, BigInt(cdSize), true)
-  ev.setBigUint64(48, BigInt(cdOffset), true)
-  ev.setUint32(56, SIG_EOCD64_LOCATOR, true)
-  ev.setBigUint64(64, BigInt(cdOffset + cdSize), true)
-  ev.setUint32(72, 1, true)
-  ev.setUint32(76, SIG_EOCD, true)
-  ev.setUint16(84, U16_MAX, true)
-  ev.setUint16(86, U16_MAX, true)
-  ev.setUint32(88, U32_MAX, true)
-  ev.setUint32(92, U32_MAX, true)
+  const directoryOffset = offset
+  const end = new Uint8Array(EOCD64_SIZE + EOCD64_LOCATOR_SIZE + EOCD_SIZE)
+  const endView = new DataView(end.buffer)
+  endView.setUint32(0, SIG_EOCD64, true)
+  endView.setBigUint64(4, 44n, true)
+  endView.setUint16(12, 45, true)
+  endView.setUint16(14, 45, true)
+  endView.setBigUint64(24, BigInt(inputs.length), true)
+  endView.setBigUint64(32, BigInt(inputs.length), true)
+  endView.setBigUint64(40, BigInt(directorySize), true)
+  endView.setBigUint64(48, BigInt(directoryOffset), true)
+  endView.setUint32(56, SIG_EOCD64_LOCATOR, true)
+  endView.setBigUint64(64, BigInt(directoryOffset + directorySize), true)
+  endView.setUint32(72, 1, true)
+  endView.setUint32(76, SIG_EOCD, true)
+  endView.setUint16(84, U16_MAX, true)
+  endView.setUint16(86, U16_MAX, true)
+  endView.setUint32(88, U32_MAX, true)
+  endView.setUint32(92, U32_MAX, true)
 
-  return new Blob([...parts, ...central, end], { type: 'application/zip' })
+  return new Blob([...parts, ...centralHeaders, end], { type: 'application/zip' })
 }

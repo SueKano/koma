@@ -37,3 +37,8 @@ export const ESTADO_LABEL: Record<Estado, string> = {
   leyendo: 'Leyendo',
   leido: 'Leído',
 }
+
+/** Lleva `pagina` al rango válido (0-based) de un título con `numPaginas` páginas. */
+export function clampPage(pagina: number, numPaginas: number): number {
+  return Math.min(Math.max(0, Math.trunc(pagina)), Math.max(0, numPaginas - 1))
+}

@@ -14,31 +14,31 @@ const DOUBLE_TAP_MS = 280
 
 const stage = ref<HTMLElement | null>(null)
 const scale = ref(1)
-const tx = ref(0)
-const ty = ref(0)
+const panX = ref(0)
+const panY = ref(0)
 const dragX = ref(0)
 const animating = ref(false)
 
 const pointers = new Map<number, { x: number; y: number }>()
 let startX = 0
 let startY = 0
-let startT = 0
+let startTime = 0
 let moved = false
-let multi = false
-let pinchDist = 0
-let pinchScale = 1
-let lastTapT = 0
+let pinched = false
+let pinchStartDistance = 0
+let pinchStartScale = 1
+let lastTapTime = 0
 let lastTapX = 0
 let lastTapY = 0
 let tapTimer: ReturnType<typeof setTimeout> | undefined
 
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 function resetZoom(animate = false) {
   animating.value = animate
   scale.value = 1
-  tx.value = 0
-  ty.value = 0
+  panX.value = 0
+  panY.value = 0
   dragX.value = 0
 }
 
@@ -48,129 +48,137 @@ watch(
 )
 
 function clampPan() {
-  const el = stage.value
-  if (!el) return
-  const mx = (el.clientWidth * (scale.value - 1)) / 2
-  const my = (el.clientHeight * (scale.value - 1)) / 2
-  tx.value = clamp(tx.value, -mx, mx)
-  ty.value = clamp(ty.value, -my, my)
+  const stageElement = stage.value
+  if (!stageElement) return
+  const maxX = (stageElement.clientWidth * (scale.value - 1)) / 2
+  const maxY = (stageElement.clientHeight * (scale.value - 1)) / 2
+  panX.value = clamp(panX.value, -maxX, maxX)
+  panY.value = clamp(panY.value, -maxY, maxY)
 }
 
 /** Cambia el zoom manteniendo fijo el punto (clientX, clientY). */
 function zoomAt(newScale: number, clientX: number, clientY: number) {
-  const el = stage.value
-  if (!el) return
-  const r = el.getBoundingClientRect()
-  const cx = clientX - r.left - r.width / 2
-  const cy = clientY - r.top - r.height / 2
-  const s = clamp(newScale, 1, MAX_SCALE)
-  const k = s / scale.value
-  tx.value = cx - (cx - tx.value) * k
-  ty.value = cy - (cy - ty.value) * k
-  scale.value = s
+  const stageElement = stage.value
+  if (!stageElement) return
+  const rect = stageElement.getBoundingClientRect()
+  // Punto fijo relativo al centro del escenario.
+  const fixedX = clientX - rect.left - rect.width / 2
+  const fixedY = clientY - rect.top - rect.height / 2
+  const nextScale = clamp(newScale, 1, MAX_SCALE)
+  const ratio = nextScale / scale.value
+  panX.value = fixedX - (fixedX - panX.value) * ratio
+  panY.value = fixedY - (fixedY - panY.value) * ratio
+  scale.value = nextScale
   clampPan()
 }
 
 function pinchInfo() {
-  const [a, b] = [...pointers.values()]
-  return { dist: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+  const [first, second] = [...pointers.values()]
+  return {
+    distance: Math.hypot(first.x - second.x, first.y - second.y),
+    x: (first.x + second.x) / 2,
+    y: (first.y + second.y) / 2,
+  }
 }
 
-function onDown(e: PointerEvent) {
-  if (e.pointerType === 'mouse' && e.button !== 0) return
-  stage.value?.setPointerCapture(e.pointerId)
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+/** El borde derecho avanza en LTR y retrocede en RTL. */
+function turnFromEdge(edge: 'left' | 'right') {
+  if ((edge === 'right') !== props.rtl) emit('next')
+  else emit('prev')
+}
+
+function onPointerDown(event: PointerEvent) {
+  if (event.pointerType === 'mouse' && event.button !== 0) return
+  stage.value?.setPointerCapture(event.pointerId)
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   animating.value = false
   if (pointers.size === 1) {
-    startX = e.clientX
-    startY = e.clientY
-    startT = performance.now()
+    startX = event.clientX
+    startY = event.clientY
+    startTime = performance.now()
     moved = false
-    multi = false
+    pinched = false
   } else if (pointers.size === 2) {
-    multi = true
+    pinched = true
     dragX.value = 0
-    pinchDist = pinchInfo().dist || 1
-    pinchScale = scale.value
+    pinchStartDistance = pinchInfo().distance || 1
+    pinchStartScale = scale.value
   }
 }
 
-function onMove(e: PointerEvent) {
-  const prev = pointers.get(e.pointerId)
-  if (!prev) return
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+function onPointerMove(event: PointerEvent) {
+  const previous = pointers.get(event.pointerId)
+  if (!previous) return
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
 
   if (pointers.size === 2) {
-    const p = pinchInfo()
-    zoomAt(pinchScale * (p.dist / pinchDist), p.x, p.y)
+    const pinch = pinchInfo()
+    zoomAt(pinchStartScale * (pinch.distance / pinchStartDistance), pinch.x, pinch.y)
     return
   }
-  if (multi) return // queda un dedo tras un pinch: no es ni swipe ni toque
+  if (pinched) return // queda un dedo tras un pinch: no es ni swipe ni toque
 
-  const dx = e.clientX - startX
-  const dy = e.clientY - startY
-  if (Math.hypot(dx, dy) > 10) moved = true
+  const deltaX = event.clientX - startX
+  const deltaY = event.clientY - startY
+  if (Math.hypot(deltaX, deltaY) > 10) moved = true
   if (scale.value > 1) {
-    tx.value += e.clientX - prev.x
-    ty.value += e.clientY - prev.y
+    panX.value += event.clientX - previous.x
+    panY.value += event.clientY - previous.y
     clampPan()
-  } else if (moved && Math.abs(dx) > Math.abs(dy)) {
-    dragX.value = dx
+  } else if (moved && Math.abs(deltaX) > Math.abs(deltaY)) {
+    dragX.value = deltaX
   }
 }
 
-function onUp(e: PointerEvent) {
-  if (!pointers.delete(e.pointerId)) return
+function onPointerUp(event: PointerEvent) {
+  if (!pointers.delete(event.pointerId)) return
   if (pointers.size > 0) return
 
-  if (multi) {
-    multi = false
+  if (pinched) {
+    pinched = false
     if (scale.value < 1.08) resetZoom(true)
     return
   }
 
-  const dx = e.clientX - startX
-  const dy = e.clientY - startY
-  const quick = performance.now() - startT < 500
+  const deltaX = event.clientX - startX
+  const deltaY = event.clientY - startY
+  const quick = performance.now() - startTime < 500
   animating.value = true
   dragX.value = 0
 
-  if (e.type === 'pointercancel') return
+  if (event.type === 'pointercancel') return
   if (!moved && quick) {
-    tap(e.clientX, e.clientY)
-  } else if (scale.value === 1 && Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    tap(event.clientX, event.clientY)
+  } else if (scale.value === 1 && Math.abs(deltaX) > 56 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
     // Como pasar una hoja: en LTR se arrastra hacia la izquierda para avanzar.
-    const forward = props.rtl ? dx > 0 : dx < 0
-    if (forward) emit('next')
-    else emit('prev')
+    turnFromEdge(deltaX < 0 ? 'right' : 'left')
   }
 }
 
 function tap(x: number, y: number) {
-  const el = stage.value
-  if (!el) return
+  const stageElement = stage.value
+  if (!stageElement) return
   const now = performance.now()
-  const isDouble = now - lastTapT < DOUBLE_TAP_MS && Math.hypot(x - lastTapX, y - lastTapY) < 40
+  const isDouble = now - lastTapTime < DOUBLE_TAP_MS && Math.hypot(x - lastTapX, y - lastTapY) < 40
   if (isDouble) {
     clearTimeout(tapTimer)
-    lastTapT = 0
+    lastTapTime = 0
     animating.value = true
     if (scale.value > 1) resetZoom(true)
     else zoomAt(2.5, x, y)
     return
   }
 
-  const r = el.getBoundingClientRect()
-  const rel = (x - r.left) / r.width
-  const side = rel < 0.3 ? 'left' : rel > 0.7 ? 'right' : 'center'
+  const rect = stageElement.getBoundingClientRect()
+  const relativeX = (x - rect.left) / rect.width
+  const side = relativeX < 0.3 ? 'left' : relativeX > 0.7 ? 'right' : 'center'
   if (side !== 'center' && scale.value === 1) {
     // Los laterales responden al instante (sin esperar un posible doble toque).
-    lastTapT = 0
-    if ((side === 'right') !== props.rtl) emit('next')
-    else emit('prev')
+    lastTapTime = 0
+    turnFromEdge(side)
     return
   }
-  lastTapT = now
+  lastTapTime = now
   lastTapX = x
   lastTapY = y
   clearTimeout(tapTimer)
@@ -184,16 +192,16 @@ onBeforeUnmount(() => clearTimeout(tapTimer))
   <div
     ref="stage"
     class="stage"
-    @pointerdown="onDown"
-    @pointermove="onMove"
-    @pointerup="onUp"
-    @pointercancel="onUp"
+    @pointerdown="onPointerDown"
+    @pointermove="onPointerMove"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerUp"
     @contextmenu.prevent
   >
     <div
       class="canvas"
       :class="{ animating }"
-      :style="{ transform: `translate3d(${tx + dragX}px, ${ty}px, 0) scale(${scale})` }"
+      :style="{ transform: `translate3d(${panX + dragX}px, ${panY}px, 0) scale(${scale})` }"
     >
       <img
         v-if="url && !failed"

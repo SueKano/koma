@@ -11,43 +11,43 @@ export function usePageUrls(getBlob: (index: number) => Promise<Blob>, total: ()
   let wanted = new Set<number>()
   let disposed = false
 
-  function load(i: number) {
-    if (urls.has(i) || loading.has(i) || failed.has(i)) return
-    loading.add(i)
-    getBlob(i)
+  function load(index: number) {
+    if (urls.has(index) || loading.has(index) || failed.has(index)) return
+    loading.add(index)
+    getBlob(index)
       .then(
         (blob) => {
-          if (disposed || !wanted.has(i)) return
+          if (disposed || !wanted.has(index)) return
           const url = URL.createObjectURL(blob)
-          urls.set(i, url)
+          urls.set(index, url)
           // Predecodifica para que el paso de página sea inmediato.
           const img = new Image()
           img.src = url
           img.decode().catch(() => {})
         },
         () => {
-          if (!disposed) failed.add(i)
+          if (!disposed) failed.add(index)
         },
       )
-      .finally(() => loading.delete(i))
+      .finally(() => loading.delete(index))
   }
 
   /** Mantiene solo estas páginas (la primera de la lista se carga primero). */
-  function keep(indices: Iterable<number>) {
+  function keep(indices: number[]) {
     if (disposed) return
-    const n = total()
-    wanted = new Set([...indices].filter((i) => i >= 0 && i < n))
-    for (const [i, url] of urls) {
-      if (!wanted.has(i)) {
+    const pageCount = total()
+    wanted = new Set(indices.filter((index) => index >= 0 && index < pageCount))
+    for (const [index, url] of urls) {
+      if (!wanted.has(index)) {
         URL.revokeObjectURL(url)
-        urls.delete(i)
+        urls.delete(index)
       }
     }
-    for (const i of wanted) load(i)
+    for (const index of wanted) load(index)
   }
 
-  function markFailed(i: number) {
-    failed.add(i)
+  function markFailed(index: number) {
+    failed.add(index)
   }
 
   function dispose() {

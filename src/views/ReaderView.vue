@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import ReaderPaged from '../components/ReaderPaged.vue'
 import ReaderVertical from '../components/ReaderVertical.vue'
+import { useEventListener } from '../composables/useEventListener'
 import { usePageUrls } from '../composables/usePageUrls'
 import { openCbz, type Cbz } from '../services/cbz'
 import { errorMessage } from '../services/import'
@@ -19,23 +20,25 @@ const settings = useSettingsStore()
 const uiStore = useUiStore()
 
 const cbz = shallowRef<Cbz | null>(null)
-const error = ref('')
+const loadError = ref('')
 const page = ref(0)
 const showUi = ref(true)
 const showPanel = ref(false)
 const slider = ref(1)
 const isFullscreen = ref(false)
-const vertical = ref<InstanceType<typeof ReaderVertical> | null>(null)
+const verticalReader = ref<InstanceType<typeof ReaderVertical> | null>(null)
 
 const title = computed(() => library.byId(props.id))
 const total = computed(() => cbz.value?.pages.length ?? 0)
 const paged = computed(() => settings.modo === 'paginado')
 const rtl = computed(() => settings.direccion === 'rtl')
-const enUltima = computed(() => total.value > 0 && page.value === total.value - 1)
-const ofrecerLeido = computed(() => enUltima.value && title.value?.estado !== 'leido')
+/** En la última página de un título que aún no está leído. */
+const ofrecerLeido = computed(
+  () => total.value > 0 && page.value === total.value - 1 && title.value?.estado !== 'leido',
+)
 
 const pages = usePageUrls(
-  (i) => cbz.value!.pageBlob(i),
+  (index) => cbz.value!.pageBlob(index),
   () => total.value,
 )
 
@@ -63,25 +66,31 @@ async function marcarLeido(auto = false) {
   await library.setEstado(props.id, 'leido')
   uiStore.toast(auto ? 'Terminado: marcado como leído' : 'Marcado como leído')
 }
+function autoMarcarAlFinal() {
+  if (ofrecerLeido.value && settings.autoMarcarLeido) void marcarLeido(true)
+}
 
 function onPageChanged() {
   slider.value = page.value + 1
   loadWindow()
   scheduleSave()
-  if (ofrecerLeido.value && settings.autoMarcarLeido) void marcarLeido(true)
+  autoMarcarAlFinal()
 }
 
 // ── Navegación ──
-function goTo(i: number) {
-  const target = Math.min(Math.max(0, i), total.value - 1)
+function goTo(index: number) {
+  const target = Math.min(Math.max(0, index), total.value - 1)
   if (target === page.value) return
   page.value = target
-  if (!paged.value) vertical.value?.scrollToPage(target)
+  if (!paged.value) verticalReader.value?.scrollToPage(target)
+}
+function hideUi() {
+  showUi.value = false
+  showPanel.value = false
 }
 function next() {
   if (page.value < total.value - 1) {
-    showUi.value = false
-    showPanel.value = false
+    hideUi()
     page.value++
   } else {
     showUi.value = true // fin del título: se muestran los controles
@@ -89,28 +98,27 @@ function next() {
 }
 function prev() {
   if (page.value > 0) {
-    showUi.value = false
-    showPanel.value = false
+    hideUi()
     page.value--
   }
 }
 function toggleUi() {
-  showUi.value = !showUi.value
-  if (!showUi.value) showPanel.value = false
+  if (showUi.value) hideUi()
+  else showUi.value = true
 }
 function back() {
   if (window.history.state?.back) router.back()
   else void router.replace('/')
 }
 
-function onKey(e: KeyboardEvent) {
-  if (!cbz.value || (e.target as HTMLElement).tagName === 'INPUT') return
-  if (e.key === 'Escape') back()
+function onKeydown(event: KeyboardEvent) {
+  if (!cbz.value || (event.target as HTMLElement).tagName === 'INPUT') return
+  if (event.key === 'Escape') back()
   else if (!paged.value) return
-  else if (e.key === 'ArrowRight') rtl.value ? prev() : next()
-  else if (e.key === 'ArrowLeft') rtl.value ? next() : prev()
-  else if (e.key === ' ' || e.key === 'PageDown') next()
-  else if (e.key === 'PageUp') prev()
+  else if (event.key === 'ArrowRight') rtl.value ? prev() : next()
+  else if (event.key === 'ArrowLeft') rtl.value ? next() : prev()
+  else if (event.key === ' ' || event.key === 'PageDown') next()
+  else if (event.key === 'PageUp') prev()
 }
 
 // ── Pantalla completa y pantalla encendida ──
@@ -139,46 +147,42 @@ function onVisibility() {
   else void acquireWakeLock()
 }
 
+useEventListener(window, 'keydown', onKeydown)
+useEventListener(window, 'pagehide', flushSave)
+useEventListener(document, 'visibilitychange', onVisibility)
+useEventListener(document, 'fullscreenchange', onFullscreenChange)
+
 onMounted(async () => {
-  window.addEventListener('keydown', onKey)
-  window.addEventListener('pagehide', flushSave)
-  document.addEventListener('visibilitychange', onVisibility)
-  document.addEventListener('fullscreenchange', onFullscreenChange)
   void acquireWakeLock()
 
   try {
     await library.load()
-    const t = library.byId(props.id)
-    if (!t) throw new Error('Este título ya no está en la biblioteca.')
+    const saved = title.value
+    if (!saved) throw new Error('Este título ya no está en la biblioteca.')
     const file = await library.getFile(props.id)
     if (!file) throw new Error('No se encontró el archivo de este título.')
     const opened = await openCbz(file)
-    const last = opened.pages.length - 1
+    const lastPage = opened.pages.length - 1
     // Retoma donde se dejó; un título ya leído empieza de nuevo.
-    const start = t.estado === 'leido' && t.ultimaPagina >= last ? 0 : Math.min(t.ultimaPagina, last)
+    const startPage =
+      saved.estado === 'leido' && saved.ultimaPagina >= lastPage ? 0 : Math.min(saved.ultimaPagina, lastPage)
     // Abrir cuenta como empezar a leer (sin leer → leyendo, fecha de lectura).
-    await library.updateProgress(props.id, start)
-    page.value = start
-    slider.value = start + 1
+    await library.updateProgress(props.id, startPage)
+    page.value = startPage
+    slider.value = startPage + 1
     cbz.value = opened
     loadWindow()
     watch(page, onPageChanged)
-    watch(paged, (isPaged) => {
-      if (isPaged) loadWindow()
-    })
-    if (ofrecerLeido.value && settings.autoMarcarLeido) void marcarLeido(true)
-  } catch (e) {
-    error.value = errorMessage(e)
+    watch(paged, loadWindow)
+    autoMarcarAlFinal()
+  } catch (error) {
+    loadError.value = errorMessage(error)
   }
 })
 
 onBeforeUnmount(() => {
   flushSave()
   pages.dispose()
-  window.removeEventListener('keydown', onKey)
-  window.removeEventListener('pagehide', flushSave)
-  document.removeEventListener('visibilitychange', onVisibility)
-  document.removeEventListener('fullscreenchange', onFullscreenChange)
   void wakeLock?.release().catch(() => {})
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
 })
@@ -186,9 +190,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="reader">
-    <div v-if="error" class="center">
+    <div v-if="loadError" class="center">
       <AppIcon name="alert" :size="40" />
-      <p>{{ error }}</p>
+      <p>{{ loadError }}</p>
       <button class="btn" @click="back">Volver a la biblioteca</button>
     </div>
     <div v-else-if="!cbz" class="center"><div class="spinner" /></div>
@@ -207,7 +211,7 @@ onBeforeUnmount(() => {
       />
       <ReaderVertical
         v-else
-        ref="vertical"
+        ref="verticalReader"
         :total="total"
         :urls="pages.urls"
         :failed="pages.failed"

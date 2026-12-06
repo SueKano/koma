@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { zipSync, strToU8 } from 'fflate'
 import { buildZip, readEntryBlob, readZipEntries, ZipError } from '../src/services/zip'
 import { naturalCompare, openCbz, titleFromFileName } from '../src/services/cbz'
+import { clampPage } from '../src/db/types'
 
 const blobOf = (u8: Uint8Array) => new Blob([u8 as Uint8Array<ArrayBuffer>])
 const text = async (b: Blob) => new TextDecoder().decode(await b.arrayBuffer())
@@ -72,5 +73,14 @@ describe('cbz', () => {
   it('utilidades', () => {
     expect(['10', '1', '2'].sort(naturalCompare)).toEqual(['1', '2', '10'])
     expect(titleFromFileName('Mi título.CBZ')).toBe('Mi título')
+  })
+})
+
+describe('clampPage', () => {
+  it('deja la página dentro del rango del título', () => {
+    expect(clampPage(4.7, 10)).toBe(4)
+    expect(clampPage(-3, 10)).toBe(0)
+    expect(clampPage(99, 10)).toBe(9)
+    expect(clampPage(5, 0)).toBe(0)
   })
 })

@@ -7,14 +7,14 @@ export type Orden = 'anadido' | 'lectura' | 'titulo'
 const collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' })
 
 /** Minúsculas y sin acentos, para que la búsqueda sea tolerante. */
-function fold(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+function fold(text: string): string {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
-export function progreso(t: Title): number {
-  if (t.estado === 'leido') return 100
-  if (t.numPaginas <= 0) return 0
-  return Math.min(100, Math.round(((t.ultimaPagina + 1) / t.numPaginas) * 100))
+export function progreso(title: Title): number {
+  if (title.estado === 'leido') return 100
+  if (title.numPaginas <= 0) return 0
+  return Math.min(100, Math.round(((title.ultimaPagina + 1) / title.numPaginas) * 100))
 }
 
 export const useLibraryStore = defineStore('library', () => {
@@ -38,39 +38,33 @@ export const useLibraryStore = defineStore('library', () => {
   }
 
   function byId(id: string): Title | undefined {
-    return titles.value.find((t) => t.id === id)
+    return titles.value.find((title) => title.id === id)
   }
 
   function upsert(title: Title | undefined) {
     if (!title) return
-    const i = titles.value.findIndex((t) => t.id === title.id)
+    const index = titles.value.findIndex((existing) => existing.id === title.id)
     const next = titles.value.slice()
-    if (i >= 0) next[i] = title
+    if (index >= 0) next[index] = title
     else next.push(title)
     titles.value = next
   }
 
   const allTags = computed(() => {
-    const set = new Set<string>()
-    for (const t of titles.value) for (const tag of t.tags) set.add(tag)
-    return [...set].sort(collator.compare)
-  })
-
-  const counts = computed(() => {
-    const c: Record<Estado, number> = { sin_leer: 0, leyendo: 0, leido: 0 }
-    for (const t of titles.value) c[t.estado]++
-    return c
+    const tags = new Set<string>()
+    for (const title of titles.value) for (const tag of title.tags) tags.add(tag)
+    return [...tags].sort(collator.compare)
   })
 
   const visibles = computed(() => {
-    const q = fold(busqueda.value.trim())
+    const query = fold(busqueda.value.trim())
     const estado = filtroEstado.value
     const tag = filtroTag.value
     const list = titles.value.filter(
-      (t) =>
-        (estado === 'todos' || t.estado === estado) &&
-        (!tag || t.tags.includes(tag)) &&
-        (!q || fold(t.titulo).includes(q)),
+      (title) =>
+        (estado === 'todos' || title.estado === estado) &&
+        (!tag || title.tags.includes(tag)) &&
+        (!query || fold(title.titulo).includes(query)),
     )
     switch (orden.value) {
       case 'titulo':
@@ -87,12 +81,17 @@ export const useLibraryStore = defineStore('library', () => {
   /** El último título en estado «leyendo». */
   const continuar = computed(() => {
     let best: Title | undefined
-    for (const t of titles.value) {
-      if (t.estado !== 'leyendo') continue
-      if (!best || (t.fechaUltimaLectura ?? 0) > (best.fechaUltimaLectura ?? 0)) best = t
+    for (const title of titles.value) {
+      if (title.estado !== 'leyendo') continue
+      if (!best || (title.fechaUltimaLectura ?? 0) > (best.fechaUltimaLectura ?? 0)) best = title
     }
     return best
   })
+
+  /** Quita el filtro de tag si ya ningún título lo tiene. */
+  function dropStaleTagFilter() {
+    if (filtroTag.value && !allTags.value.includes(filtroTag.value)) filtroTag.value = ''
+  }
 
   async function updateProgress(id: string, pagina: number) {
     upsert(await repo.updateProgress(id, pagina))
@@ -105,12 +104,12 @@ export const useLibraryStore = defineStore('library', () => {
   }
   async function setTags(id: string, tags: string[]) {
     upsert(await repo.setTags(id, tags))
-    if (filtroTag.value && !allTags.value.includes(filtroTag.value)) filtroTag.value = ''
+    dropStaleTagFilter()
   }
   async function remove(id: string) {
     await repo.remove(id)
-    titles.value = titles.value.filter((t) => t.id !== id)
-    if (filtroTag.value && !allTags.value.includes(filtroTag.value)) filtroTag.value = ''
+    titles.value = titles.value.filter((title) => title.id !== id)
+    dropStaleTagFilter()
   }
 
   const getCover = (id: string) => repo.getCover(id)
@@ -118,7 +117,7 @@ export const useLibraryStore = defineStore('library', () => {
 
   return {
     titles, loaded, busqueda, filtroEstado, filtroTag, orden,
-    allTags, counts, visibles, continuar,
+    allTags, visibles, continuar,
     load, byId, upsert, updateProgress, setEstado, rename, setTags, remove, getCover, getFile,
   }
 })

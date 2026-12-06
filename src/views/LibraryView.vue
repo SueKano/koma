@@ -14,7 +14,7 @@ import { useSettingsStore } from '../stores/settings'
 
 const router = useRouter()
 const library = useLibraryStore()
-const imp = useImportStore()
+const importer = useImportStore()
 const settings = useSettingsStore()
 
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -42,11 +42,11 @@ onMounted(() => library.load())
 function pickFiles() {
   fileInput.value?.click()
 }
-function onFiles(e: Event) {
-  const input = e.target as HTMLInputElement
+function onFiles(event: Event) {
+  const input = event.target as HTMLInputElement
   const files = Array.from(input.files ?? [])
   input.value = '' // permite volver a elegir los mismos archivos
-  imp.start(files)
+  importer.start(files)
 }
 function open(id: string) {
   void router.push({ name: 'reader', params: { id } })
@@ -64,7 +64,7 @@ function limpiarFiltros() {
     <header class="topbar">
       <h1>Biblioteca</h1>
       <div class="tools">
-        <button class="round" aria-label="Importar archivos" :disabled="imp.running" @click="pickFiles">
+        <button class="round" aria-label="Importar archivos" :disabled="importer.running" @click="pickFiles">
           <AppIcon name="plus" :size="20" />
         </button>
         <RouterLink class="round" to="/ajustes" aria-label="Ajustes"><AppIcon name="settings" :size="20" /></RouterLink>
@@ -111,20 +111,20 @@ function limpiarFiltros() {
 
       <div class="tabs" role="tablist" aria-label="Filtrar por estado">
         <button
-          v-for="f in filtros"
-          :key="f.value"
+          v-for="filtro in filtros"
+          :key="filtro.value"
           class="tab"
-          :class="{ on: library.filtroEstado === f.value }"
+          :class="{ on: library.filtroEstado === filtro.value }"
           role="tab"
-          :aria-selected="library.filtroEstado === f.value"
-          @click="library.filtroEstado = f.value"
+          :aria-selected="library.filtroEstado === filtro.value"
+          @click="library.filtroEstado = filtro.value"
         >
-          {{ f.label }}
+          {{ filtro.label }}
         </button>
       </div>
 
       <div v-if="library.visibles.length" class="grid">
-        <TitleCard v-for="t in library.visibles" :key="t.id" :title="t" @open="open" @menu="menuId = $event" />
+        <TitleCard v-for="title in library.visibles" :key="title.id" :title="title" @open="open" @menu="menuId = $event" />
       </div>
       <div v-else class="empty small">
         <p>Ningún título coincide.</p>
@@ -151,9 +151,9 @@ function limpiarFiltros() {
     <BottomSheet v-if="showOpciones" title="Ordenar y filtrar" @close="showOpciones = false">
       <p class="group">Ordenar por</p>
       <ul class="options">
-        <li v-for="o in ordenes" :key="o.value">
-          <button :aria-pressed="library.orden === o.value" @click="library.orden = o.value">
-            {{ o.label }} <AppIcon v-if="library.orden === o.value" name="check" :size="18" />
+        <li v-for="opcion in ordenes" :key="opcion.value">
+          <button :aria-pressed="library.orden === opcion.value" @click="library.orden = opcion.value">
+            {{ opcion.label }} <AppIcon v-if="library.orden === opcion.value" name="check" :size="18" />
           </button>
         </li>
       </ul>
@@ -162,13 +162,13 @@ function limpiarFiltros() {
         <div class="tags">
           <button class="tag" :class="{ on: !library.filtroTag }" @click="library.filtroTag = ''">Todos</button>
           <button
-            v-for="t in library.allTags"
-            :key="t"
+            v-for="tag in library.allTags"
+            :key="tag"
             class="tag"
-            :class="{ on: library.filtroTag === t }"
-            @click="library.filtroTag = t"
+            :class="{ on: library.filtroTag === tag }"
+            @click="library.filtroTag = tag"
           >
-            {{ t }}
+            {{ tag }}
           </button>
         </div>
       </template>

@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { useEventListener } from '../composables/useEventListener'
 
 defineProps<{ title?: string }>()
 const emit = defineEmits<{ close: [] }>()
 
-function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') emit('close')
-}
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+useEventListener(window, 'keydown', (event) => {
+  if (event.key === 'Escape') emit('close')
+})
 </script>
 
 <template>

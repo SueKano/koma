@@ -7,7 +7,7 @@
  *   files/<id>.cbz         archivos originales
  * Ligera: solo el manifest.json (estados, progreso, tags y títulos).
  */
-import { ESTADOS, normalizeTags, repo, type Estado, type Title } from '../db'
+import { clampPage, ESTADOS, normalizeTags, repo, type Estado, type Title } from '../db'
 import { duplicateKey } from './import'
 import { buildZip, readEntryBlob, readZipEntries, ZipError, type ZipEntry, type ZipInput } from './zip'
 
@@ -42,137 +42,146 @@ export interface RestoreResult {
 
 export type Progress = (done: number, total: number) => void
 
-async function manifestBlob(completo: boolean, titles: Title[]): Promise<Blob> {
+const filePath = (id: string) => `files/${id}.cbz`
+const coverPath = (id: string, type: string) => `covers/${id}.${type === 'image/webp' ? 'webp' : 'jpg'}`
+
+function manifestBlob(completo: boolean, titles: Title[]): Blob {
   const manifest: Manifest = { format: FORMAT, version: VERSION, exportedAt: Date.now(), completo, titles }
   return new Blob([JSON.stringify(manifest)], { type: 'application/json' })
 }
 
 function stamp(): string {
-  const d = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`
+  const now = new Date()
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const date = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`
+  return `${date}-${pad(now.getHours())}${pad(now.getMinutes())}`
 }
 
 export async function exportMetadata(): Promise<{ blob: Blob; fileName: string }> {
-  const titles = await repo.getAll()
-  return { blob: await manifestBlob(false, titles), fileName: `koma-metadatos-${stamp()}.json` }
+  return { blob: manifestBlob(false, await repo.getAll()), fileName: `koma-metadatos-${stamp()}.json` }
 }
 
 export async function exportFull(onProgress?: Progress): Promise<{ blob: Blob; fileName: string }> {
   const titles = await repo.getAll()
-  const inputs: ZipInput[] = [{ name: 'manifest.json', data: await manifestBlob(true, titles) }]
-  for (const t of titles) {
-    const file = await repo.getFile(t.id)
+  const inputs: ZipInput[] = [{ name: 'manifest.json', data: manifestBlob(true, titles) }]
+  for (const title of titles) {
+    const file = await repo.getFile(title.id)
     if (!file) continue
-    const cover = await repo.getCover(t.id)
-    if (cover) {
-      inputs.push({ name: `covers/${t.id}.${cover.type === 'image/webp' ? 'webp' : 'jpg'}`, data: cover })
-    }
-    inputs.push({ name: `files/${t.id}.cbz`, data: file })
+    const cover = await repo.getCover(title.id)
+    if (cover) inputs.push({ name: coverPath(title.id, cover.type), data: cover })
+    inputs.push({ name: filePath(title.id), data: file })
   }
-  const blob = await buildZip(inputs, onProgress)
-  return { blob, fileName: `koma-copia-${stamp()}.zip` }
+  return { blob: await buildZip(inputs, onProgress), fileName: `koma-copia-${stamp()}.zip` }
 }
 
 /** Descarga un blob como archivo (carpeta Descargas en Android). */
 export function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = fileName
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
   // El navegador necesita la URL viva hasta que arranca la descarga.
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-function isEstado(v: unknown): v is Estado {
-  return typeof v === 'string' && (ESTADOS as readonly string[]).includes(v)
+function isEstado(value: unknown): value is Estado {
+  return typeof value === 'string' && (ESTADOS as readonly string[]).includes(value)
 }
 
-function sanitizeTitle(raw: unknown): Title | undefined {
-  if (!raw || typeof raw !== 'object') return undefined
-  const r = raw as Record<string, unknown>
-  if (typeof r.id !== 'string' || !/^[\w-]{1,64}$/.test(r.id)) return undefined
-  const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d)
-  const titulo = typeof r.titulo === 'string' && r.titulo.trim() ? r.titulo.trim() : 'Sin título'
-  const numPaginas = Math.trunc(num(r.numPaginas))
+function nonNegative(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback
+}
+
+function sanitizeTitle(input: unknown): Title | undefined {
+  if (!input || typeof input !== 'object') return undefined
+  const raw = input as Record<string, unknown>
+  if (typeof raw.id !== 'string' || !/^[\w-]{1,64}$/.test(raw.id)) return undefined
+  const titulo = typeof raw.titulo === 'string' && raw.titulo.trim() ? raw.titulo.trim() : 'Sin título'
+  const numPaginas = Math.trunc(nonNegative(raw.numPaginas))
   const title: Title = {
-    id: r.id,
+    id: raw.id,
     titulo,
-    nombreArchivo: typeof r.nombreArchivo === 'string' ? r.nombreArchivo : `${titulo}.cbz`,
+    nombreArchivo: typeof raw.nombreArchivo === 'string' ? raw.nombreArchivo : `${titulo}.cbz`,
     numPaginas,
-    estado: isEstado(r.estado) ? r.estado : 'sin_leer',
-    ultimaPagina: Math.min(Math.trunc(num(r.ultimaPagina)), Math.max(0, numPaginas - 1)),
-    tags: Array.isArray(r.tags) ? normalizeTags(r.tags.filter((t): t is string => typeof t === 'string')) : [],
-    fechaAnadido: num(r.fechaAnadido, Date.now()),
-    tamanoBytes: num(r.tamanoBytes),
+    estado: isEstado(raw.estado) ? raw.estado : 'sin_leer',
+    ultimaPagina: clampPage(nonNegative(raw.ultimaPagina), numPaginas),
+    tags: Array.isArray(raw.tags) ? normalizeTags(raw.tags.filter((tag): tag is string => typeof tag === 'string')) : [],
+    fechaAnadido: nonNegative(raw.fechaAnadido, Date.now()),
+    tamanoBytes: nonNegative(raw.tamanoBytes),
   }
-  if (typeof r.fechaUltimaLectura === 'number' && Number.isFinite(r.fechaUltimaLectura)) {
-    title.fechaUltimaLectura = r.fechaUltimaLectura
+  if (typeof raw.fechaUltimaLectura === 'number' && Number.isFinite(raw.fechaUltimaLectura)) {
+    title.fechaUltimaLectura = raw.fechaUltimaLectura
   }
   return title
 }
 
 function parseManifest(text: string): Omit<Backup, 'source' | 'entries'> {
-  let data: unknown
+  let manifest: Partial<Manifest> | null
   try {
-    data = JSON.parse(text)
+    manifest = JSON.parse(text)
   } catch {
     throw new ZipError('La copia de seguridad está dañada (JSON inválido).')
   }
-  const m = data as Partial<Manifest> | null
-  if (!m || m.format !== FORMAT || !Array.isArray(m.titles)) {
+  if (!manifest || manifest.format !== FORMAT || !Array.isArray(manifest.titles)) {
     throw new ZipError('El archivo no es una copia de seguridad de esta app.')
   }
-  if (typeof m.version !== 'number' || m.version > VERSION) {
+  if (typeof manifest.version !== 'number' || manifest.version > VERSION) {
     throw new ZipError('La copia se creó con una versión más nueva de la app.')
   }
-  const titles = m.titles.map(sanitizeTitle).filter((t): t is Title => !!t)
-  return { completo: m.completo === true, exportedAt: typeof m.exportedAt === 'number' ? m.exportedAt : 0, titles }
+  return {
+    completo: manifest.completo === true,
+    exportedAt: typeof manifest.exportedAt === 'number' ? manifest.exportedAt : 0,
+    titles: manifest.titles.flatMap((entry) => sanitizeTitle(entry) ?? []),
+  }
 }
 
 /** Abre una copia (zip completo o JSON de metadatos) sin restaurar nada todavía. */
 export async function readBackup(file: Blob): Promise<Backup> {
   const head = new Uint8Array(await file.slice(0, 2).arrayBuffer())
   const isZip = head[0] === 0x50 && head[1] === 0x4b
-  if (!isZip) {
-    const backup = parseManifest(await file.text())
-    return { ...backup, completo: false }
-  }
-  const entries = new Map((await readZipEntries(file)).map((e) => [e.name, e]))
+  if (!isZip) return { ...parseManifest(await file.text()), completo: false }
+  const entries = new Map((await readZipEntries(file)).map((entry) => [entry.name, entry]))
   const manifestEntry = entries.get('manifest.json')
   if (!manifestEntry) throw new ZipError('El archivo no es una copia de seguridad de esta app.')
   const backup = parseManifest(await (await readEntryBlob(file, manifestEntry)).text())
-  if (!backup.completo) return { ...backup, completo: false }
-  return { ...backup, source: file, entries }
+  return backup.completo ? { ...backup, source: file, entries } : backup
 }
 
 /** Combina metadatos: gana el que se haya leído más recientemente; los tags se unen. */
 function mergeMeta(local: Title, remote: Title, overwrite: boolean): Partial<Title> {
   const remoteWins = overwrite || (remote.fechaUltimaLectura ?? 0) > (local.fechaUltimaLectura ?? 0)
-  const src = remoteWins ? remote : local
+  const winner = remoteWins ? remote : local
   return {
-    titulo: src.titulo,
-    estado: src.estado,
-    ultimaPagina: Math.min(src.ultimaPagina, Math.max(0, local.numPaginas - 1)),
-    fechaUltimaLectura: src.fechaUltimaLectura,
+    titulo: winner.titulo,
+    estado: winner.estado,
+    ultimaPagina: clampPage(winner.ultimaPagina, local.numPaginas),
+    fechaUltimaLectura: winner.fechaUltimaLectura,
     tags: overwrite ? remote.tags : normalizeTags([...local.tags, ...remote.tags]),
   }
 }
 
+async function readCover(source: Blob, entries: Map<string, ZipEntry>, id: string): Promise<Blob | undefined> {
+  for (const type of ['image/webp', 'image/jpeg']) {
+    const entry = entries.get(coverPath(id, type))
+    if (entry) return readEntryBlob(source, entry, type)
+  }
+  return undefined
+}
+
 export async function restoreBackup(backup: Backup, mode: RestoreMode, onProgress?: Progress): Promise<RestoreResult> {
   const result: RestoreResult = { anadidos: 0, actualizados: 0, omitidos: 0 }
-  const full = backup.completo && backup.source && backup.entries
+  const { source, entries } = backup
+  const full = backup.completo && source && entries
 
   // «Reemplazar» solo vacía la biblioteca si la copia trae los archivos.
   if (full && mode === 'reemplazar') await repo.clear()
 
   const local = await repo.getAll()
-  const byId = new Map(local.map((t) => [t.id, t]))
-  const byKey = new Map(local.map((t) => [duplicateKey(t.nombreArchivo, t.tamanoBytes), t]))
-  const total = backup.titles.length
+  const byId = new Map(local.map((title) => [title.id, title]))
+  const byKey = new Map(local.map((title) => [duplicateKey(title.nombreArchivo, title.tamanoBytes), title]))
   let done = 0
 
   for (const remote of backup.titles) {
@@ -181,19 +190,12 @@ export async function restoreBackup(backup: Backup, mode: RestoreMode, onProgres
       await repo.update(existing.id, mergeMeta(existing, remote, mode === 'reemplazar'))
       result.actualizados++
     } else if (full) {
-      const fileEntry = backup.entries!.get(`files/${remote.id}.cbz`)
+      const fileEntry = entries.get(filePath(remote.id))
       if (!fileEntry) {
         result.omitidos++
       } else {
-        const file = await readEntryBlob(backup.source!, fileEntry, 'application/vnd.comicbook+zip')
-        const webp = backup.entries!.get(`covers/${remote.id}.webp`)
-        const jpg = backup.entries!.get(`covers/${remote.id}.jpg`)
-        const cover = webp
-          ? await readEntryBlob(backup.source!, webp, 'image/webp')
-          : jpg
-            ? await readEntryBlob(backup.source!, jpg, 'image/jpeg')
-            : undefined
-        await repo.add(remote, file, cover)
+        const file = await readEntryBlob(source, fileEntry, 'application/vnd.comicbook+zip')
+        await repo.add(remote, file, await readCover(source, entries, remote.id))
         byId.set(remote.id, remote)
         result.anadidos++
       }
@@ -201,7 +203,7 @@ export async function restoreBackup(backup: Backup, mode: RestoreMode, onProgres
       // Copia ligera: no hay archivo que restaurar para este título.
       result.omitidos++
     }
-    onProgress?.(++done, total)
+    onProgress?.(++done, backup.titles.length)
   }
   return result
 }

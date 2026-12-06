@@ -1,14 +1,15 @@
 /** Lectura de CBZ/ZIP: filtra las imágenes, las ordena y las extrae bajo demanda. */
 import { readEntryBlob, readZipEntries, ZipError, type ZipEntry } from './zip'
 
-const IMAGE_TYPES: Record<string, string> = {
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  avif: 'image/avif',
-}
+// Un Map y no un objeto: con un objeto, «x.constructor» se tomaría por imagen.
+const IMAGE_TYPES = new Map([
+  ['jpg', 'image/jpeg'],
+  ['jpeg', 'image/jpeg'],
+  ['png', 'image/png'],
+  ['webp', 'image/webp'],
+  ['gif', 'image/gif'],
+  ['avif', 'image/avif'],
+])
 
 export interface CbzPage {
   name: string
@@ -30,13 +31,12 @@ export function naturalCompare(a: string, b: string): number {
 }
 
 function imageType(name: string): string | undefined {
-  if (name.endsWith('/')) return undefined
-  const base = name.slice(name.lastIndexOf('/') + 1)
+  const baseName = name.slice(name.lastIndexOf('/') + 1)
   // Archivos ocultos y metadatos de macOS (._foo.jpg, __MACOSX/…)
-  if (base.startsWith('.') || name.includes('__MACOSX/')) return undefined
-  const dot = base.lastIndexOf('.')
-  if (dot < 0) return undefined
-  return IMAGE_TYPES[base.slice(dot + 1).toLowerCase()]
+  if (baseName.startsWith('.') || name.includes('__MACOSX/')) return undefined
+  const dotIndex = baseName.lastIndexOf('.')
+  if (dotIndex < 0) return undefined
+  return IMAGE_TYPES.get(baseName.slice(dotIndex + 1).toLowerCase())
 }
 
 export async function openCbz(blob: Blob): Promise<Cbz> {
@@ -59,10 +59,12 @@ export async function openCbz(blob: Blob): Promise<Cbz> {
   }
 }
 
+const ARCHIVE_EXTENSION = /\.(cbz|zip)$/i
+
 export function isSupportedArchive(fileName: string): boolean {
-  return /\.(cbz|zip)$/i.test(fileName)
+  return ARCHIVE_EXTENSION.test(fileName)
 }
 
 export function titleFromFileName(fileName: string): string {
-  return fileName.replace(/\.(cbz|zip)$/i, '').trim() || fileName
+  return fileName.replace(ARCHIVE_EXTENSION, '').trim() || fileName
 }

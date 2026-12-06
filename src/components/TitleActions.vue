@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ESTADOS, ESTADO_LABEL, type Estado, type Title } from '../db'
+import { ESTADOS, ESTADO_LABEL, type Title } from '../db'
 import { useLibraryStore } from '../stores/library'
 import { useUiStore } from '../stores/ui'
 import AppIcon from './AppIcon.vue'
@@ -16,26 +16,22 @@ const nombre = ref(props.title.titulo)
 const nuevoTag = ref('')
 const confirmando = ref(false)
 
-const sugerencias = computed(() => library.allTags.filter((t) => !props.title.tags.includes(t)).slice(0, 12))
+const sugerencias = computed(() => library.allTags.filter((tag) => !props.title.tags.includes(tag)).slice(0, 12))
 
 async function guardarNombre() {
-  const v = nombre.value.trim()
-  if (!v) nombre.value = props.title.titulo
-  else if (v !== props.title.titulo) await library.rename(props.title.id, v)
+  const titulo = nombre.value.trim()
+  if (!titulo) nombre.value = props.title.titulo
+  else if (titulo !== props.title.titulo) await library.rename(props.title.id, titulo)
 }
 
 async function addTag(raw: string) {
-  const tags = raw.split(',').map((t) => t.trim()).filter(Boolean)
+  const tags = raw.split(',').map((tag) => tag.trim()).filter(Boolean)
   nuevoTag.value = ''
   if (tags.length) await library.setTags(props.title.id, [...props.title.tags, ...tags])
 }
 
 function removeTag(tag: string) {
-  return library.setTags(props.title.id, props.title.tags.filter((t) => t !== tag))
-}
-
-function setEstado(estado: Estado) {
-  return library.setEstado(props.title.id, estado)
+  return library.setTags(props.title.id, props.title.tags.filter((existing) => existing !== tag))
 }
 
 async function eliminar() {
@@ -61,15 +57,20 @@ async function eliminar() {
 
     <p class="label">Estado</p>
     <div class="segmented">
-      <button v-for="e in ESTADOS" :key="e" :class="{ on: title.estado === e }" @click="setEstado(e)">
-        {{ ESTADO_LABEL[e] }}
+      <button
+        v-for="estado in ESTADOS"
+        :key="estado"
+        :class="{ on: title.estado === estado }"
+        @click="library.setEstado(title.id, estado)"
+      >
+        {{ ESTADO_LABEL[estado] }}
       </button>
     </div>
 
     <label class="label" for="ta-tag">Tags</label>
     <div v-if="title.tags.length" class="chips">
-      <button v-for="t in title.tags" :key="t" class="chip on" :aria-label="`Quitar ${t}`" @click="removeTag(t)">
-        {{ t }} <AppIcon name="close" :size="13" />
+      <button v-for="tag in title.tags" :key="tag" class="chip on" :aria-label="`Quitar ${tag}`" @click="removeTag(tag)">
+        {{ tag }} <AppIcon name="close" :size="13" />
       </button>
     </div>
     <form class="tag-form" @submit.prevent="addTag(nuevoTag)">
@@ -85,7 +86,7 @@ async function eliminar() {
       <button class="btn" type="submit" :disabled="!nuevoTag.trim()">Añadir</button>
     </form>
     <div v-if="sugerencias.length" class="chips">
-      <button v-for="t in sugerencias" :key="t" class="chip" @click="addTag(t)">+ {{ t }}</button>
+      <button v-for="tag in sugerencias" :key="tag" class="chip" @click="addTag(tag)">+ {{ tag }}</button>
     </div>
 
     <p class="info muted">

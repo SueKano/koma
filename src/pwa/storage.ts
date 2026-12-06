@@ -22,23 +22,25 @@ export async function getStorageInfo(): Promise<StorageInfo> {
   const info: StorageInfo = {}
   try {
     info.persisted = await navigator.storage?.persisted?.()
-    const est = await navigator.storage?.estimate?.()
-    info.usage = est?.usage
-    info.quota = est?.quota
+    const estimate = await navigator.storage?.estimate?.()
+    info.usage = estimate?.usage
+    info.quota = estimate?.quota
   } catch {
     /* API no disponible */
   }
   return info
 }
 
-export function formatBytes(n: number | undefined): string {
-  if (n === undefined) return '—'
-  const units = ['B', 'KB', 'MB', 'GB', 'TB']
-  let i = 0
-  let v = n
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024
-    i++
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB']
+
+export function formatBytes(bytes: number | undefined): string {
+  if (bytes === undefined) return '—'
+  let unitIndex = 0
+  let value = bytes
+  while (value >= 1024 && unitIndex < BYTE_UNITS.length - 1) {
+    value /= 1024
+    unitIndex++
   }
-  return `${v.toLocaleString('es', { maximumFractionDigits: v >= 100 || i === 0 ? 0 : 1 })} ${units[i]}`
+  const fractionDigits = value >= 100 || unitIndex === 0 ? 0 : 1
+  return `${value.toLocaleString('es', { maximumFractionDigits: fractionDigits })} ${BYTE_UNITS[unitIndex]}`
 }

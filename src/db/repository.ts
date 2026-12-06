@@ -1,5 +1,5 @@
 import { AppDB } from './schema'
-import type { Estado, Title } from './types'
+import { clampPage, type Estado, type Title } from './types'
 
 /**
  * Único punto de acceso a los datos. La UI y los servicios dependen de esta
@@ -24,16 +24,12 @@ export interface LibraryRepository {
 }
 
 export function normalizeTags(tags: string[]): string[] {
-  const seen = new Set<string>()
-  const out: string[] = []
+  const normalized = new Set<string>()
   for (const raw of tags) {
     const tag = raw.trim().toLowerCase()
-    if (tag && !seen.has(tag)) {
-      seen.add(tag)
-      out.push(tag)
-    }
+    if (tag) normalized.add(tag)
   }
-  return out
+  return [...normalized]
 }
 
 /** Copia plana de los metadatos: IndexedDB no puede clonar proxies reactivos de Vue. */
@@ -81,8 +77,7 @@ export class DexieLibraryRepository implements LibraryRepository {
     return this.db.transaction('rw', this.db.titles, async () => {
       const title = await this.db.titles.get(id)
       if (!title) return undefined
-      const max = Math.max(0, title.numPaginas - 1)
-      title.ultimaPagina = Math.min(Math.max(0, Math.trunc(pagina)), max)
+      title.ultimaPagina = clampPage(pagina, title.numPaginas)
       title.fechaUltimaLectura = Date.now()
       if (title.estado === 'sin_leer') title.estado = 'leyendo'
       await this.db.titles.put(title)

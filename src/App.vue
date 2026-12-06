@@ -9,7 +9,7 @@ const ui = useUiStore()
   <RouterView />
   <ImportProgress />
   <div class="toasts" aria-live="polite">
-    <div v-for="t in ui.toasts" :key="t.id" class="toast">{{ t.text }}</div>
+    <div v-for="toast in ui.toasts" :key="toast.id" class="toast">{{ toast.text }}</div>
   </div>
 </template>
 

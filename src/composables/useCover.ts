@@ -8,11 +8,10 @@ let observer: IntersectionObserver | null = null
 function getObserver(): IntersectionObserver {
   observer ??= new IntersectionObserver(
     (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue
-        callbacks.get(e.target)?.()
-        callbacks.delete(e.target)
-        observer!.unobserve(e.target)
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        callbacks.get(entry.target)?.()
+        stopObserving(entry.target)
       }
     },
     { rootMargin: '600px 0px' },
@@ -20,17 +19,22 @@ function getObserver(): IntersectionObserver {
   return observer
 }
 
+function stopObserving(target: Element) {
+  callbacks.delete(target)
+  observer?.unobserve(target)
+}
+
 /**
  * Carga la portada de un título solo cuando su tarjeta se acerca a la
  * pantalla y libera la URL al desmontar.
  */
-export function useCover(el: Ref<Element | null>, titleId: () => string) {
+export function useCover(element: Ref<Element | null>, titleId: () => string) {
   const url = ref<string>()
   const missing = ref(false)
   let alive = true
 
   onMounted(() => {
-    const target = el.value
+    const target = element.value
     if (!target) return
     callbacks.set(target, async () => {
       const blob = await useLibraryStore().getCover(titleId()).catch(() => undefined)
@@ -43,10 +47,7 @@ export function useCover(el: Ref<Element | null>, titleId: () => string) {
 
   onBeforeUnmount(() => {
     alive = false
-    if (el.value) {
-      callbacks.delete(el.value)
-      observer?.unobserve(el.value)
-    }
+    if (element.value) stopObserving(element.value)
     if (url.value) URL.revokeObjectURL(url.value)
   })
 

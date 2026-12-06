@@ -1,20 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Title } from '../db'
+import { ESTADO_LABEL, type Title } from '../db'
 import { progreso } from '../stores/library'
 
 const props = defineProps<{ title: Title }>()
 
-const label = computed(() => {
-  switch (props.title.estado) {
-    case 'leido':
-      return 'Leído'
-    case 'leyendo':
-      return `${progreso(props.title)} %`
-    default:
-      return 'Sin leer'
-  }
-})
+const label = computed(() =>
+  props.title.estado === 'leyendo' ? `${progreso(props.title)} %` : ESTADO_LABEL[props.title.estado],
+)
 </script>
 
 <template>

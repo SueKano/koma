@@ -4,48 +4,50 @@ import { useImportStore } from '../stores/import'
 import AppIcon from './AppIcon.vue'
 import BottomSheet from './BottomSheet.vue'
 
-const imp = useImportStore()
+const importer = useImportStore()
 
-const total = computed(() => imp.items.length)
-const actual = computed(() => Math.min(total.value, imp.done + 1))
-const ok = computed(() => imp.items.filter((i) => i.status === 'ok').length)
-const omitidos = computed(() => imp.items.filter((i) => i.status === 'omitido').length)
+const total = computed(() => importer.items.length)
+const actual = computed(() => Math.min(total.value, importer.done + 1))
 const nombresDuplicados = computed(() => {
-  const p = imp.pending
-  return p ? [...p.duplicados].map((i) => p.files[i].name) : []
+  const selection = importer.pending
+  return selection ? [...selection.duplicados].map((index) => selection.files[index].name) : []
 })
+
+function plural(cantidad: number, palabra: string) {
+  return `${cantidad} ${palabra}${cantidad === 1 ? '' : 's'}`
+}
 </script>
 
 <template>
   <!-- Aviso de duplicados antes de empezar -->
-  <BottomSheet v-if="imp.pending" title="Posibles duplicados" @close="imp.resolveDuplicates('cancelar')">
+  <BottomSheet v-if="importer.pending" title="Posibles duplicados" @close="importer.resolveDuplicates('cancelar')">
     <p class="muted intro">
       {{ nombresDuplicados.length === 1 ? 'Este archivo ya está' : 'Estos archivos ya están' }}
       en la biblioteca (mismo nombre y tamaño):
     </p>
     <ul class="list dups">
-      <li v-for="n in nombresDuplicados" :key="n">{{ n }}</li>
+      <li v-for="nombre in nombresDuplicados" :key="nombre">{{ nombre }}</li>
     </ul>
     <div class="actions">
-      <button class="btn primary block" @click="imp.resolveDuplicates('omitir')">Omitir duplicados</button>
-      <button class="btn block" @click="imp.resolveDuplicates('importar')">Importar todos igualmente</button>
-      <button class="btn block" @click="imp.resolveDuplicates('cancelar')">Cancelar</button>
+      <button class="btn primary block" @click="importer.resolveDuplicates('omitir')">Omitir duplicados</button>
+      <button class="btn block" @click="importer.resolveDuplicates('importar')">Importar todos igualmente</button>
+      <button class="btn block" @click="importer.resolveDuplicates('cancelar')">Cancelar</button>
     </div>
   </BottomSheet>
 
   <!-- Progreso de la cola -->
-  <BottomSheet v-else-if="imp.visible" :title="imp.running ? 'Importando…' : 'Importación terminada'" @close="imp.close()">
+  <BottomSheet v-else-if="importer.visible" :title="importer.running ? 'Importando…' : 'Importación terminada'" @close="importer.close()">
     <p class="summary">
-      <template v-if="imp.running">Archivo {{ actual }} de {{ total }}</template>
+      <template v-if="importer.running">Archivo {{ actual }} de {{ total }}</template>
       <template v-else>
-        {{ ok }} importado{{ ok === 1 ? '' : 's' }}<template v-if="omitidos"> · {{ omitidos }} omitido{{ omitidos === 1 ? '' : 's' }}</template
-        ><template v-if="imp.errors"> · {{ imp.errors }} con error</template>
+        {{ plural(importer.counts.ok, 'importado') }}<template v-if="importer.counts.omitido"> · {{ plural(importer.counts.omitido, 'omitido') }}</template
+        ><template v-if="importer.counts.error"> · {{ importer.counts.error }} con error</template>
       </template>
     </p>
-    <div class="track"><div class="fill" :style="{ width: (total ? (imp.done / total) * 100 : 0) + '%' }" /></div>
+    <div class="track"><div class="fill" :style="{ width: (total ? (importer.done / total) * 100 : 0) + '%' }" /></div>
 
     <ul class="list">
-      <li v-for="(item, i) in imp.items" :key="i" :class="item.status">
+      <li v-for="(item, index) in importer.items" :key="index" :class="item.status">
         <span class="state">
           <span v-if="item.status === 'procesando'" class="spinner small" />
           <AppIcon v-else-if="item.status === 'ok'" name="check" :size="16" />
@@ -61,8 +63,8 @@ const nombresDuplicados = computed(() => {
       </li>
     </ul>
 
-    <p v-if="imp.running" class="muted note">No cierres la app hasta que termine.</p>
-    <button v-else class="btn primary block" @click="imp.close()">Cerrar</button>
+    <p v-if="importer.running" class="muted note">No cierres la app hasta que termine.</p>
+    <button v-else class="btn primary block" @click="importer.close()">Cerrar</button>
   </BottomSheet>
 </template>
 
