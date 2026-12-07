@@ -38,11 +38,16 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message : 'Error desconocido.'
 }
 
+/** A full backup (see backup.ts) has its covers as images, so it would be imported as a comic of covers. */
+function isBackup(entries: ZipEntry[]): boolean {
+  return entries.some((entry) => entry.name === 'manifest.json') && entries.some((entry) => entry.name.startsWith('files/'))
+}
+
 /** The .cbz/.zip archives inside a zip that has no images of its own; empty if it is a regular comic. */
-async function bundledArchives(file: File): Promise<ZipEntry[]> {
-  const entries = (await readZipEntries(file)).filter((entry) => entry.size > 0 && !isHiddenEntry(entry.name))
-  if (entries.some((entry) => imageType(entry.name))) return []
-  return entries.filter((entry) => isSupportedArchive(entry.name)).sort((a, b) => naturalCompare(a.name, b.name))
+function bundledArchives(entries: ZipEntry[]): ZipEntry[] {
+  const visible = entries.filter((entry) => entry.size > 0 && !isHiddenEntry(entry.name))
+  if (visible.some((entry) => imageType(entry.name))) return []
+  return visible.filter((entry) => isSupportedArchive(entry.name)).sort((a, b) => naturalCompare(a.name, b.name))
 }
 
 /**
@@ -53,7 +58,13 @@ export async function expandBundles(files: File[]): Promise<ImportSource[]> {
   const sources: ImportSource[] = []
   for (const file of files) {
     // An unreadable zip is imported as is, so the queue reports the error for that file.
-    const archives = isSupportedArchive(file.name) ? await bundledArchives(file).catch(() => []) : []
+    const entries = isSupportedArchive(file.name) ? await readZipEntries(file).catch(() => []) : []
+    if (isBackup(entries)) {
+      const error = new ZipError('Es una copia de seguridad: restáurala desde Ajustes → Copia de seguridad.')
+      sources.push({ name: file.name, size: file.size, read: () => Promise.reject(error) })
+      continue
+    }
+    const archives = bundledArchives(entries)
     if (archives.length === 0) {
       sources.push({ name: file.name, size: file.size, read: async () => file })
     }

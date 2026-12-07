@@ -2,6 +2,7 @@
 import { onMounted, ref, shallowRef } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import BottomSheet from '../components/BottomSheet.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
 import { canInstall, isStandalone, promptInstall } from '../pwa/install'
 import { formatBytes, getStorageInfo, requestPersistence, type StorageInfo } from '../pwa/storage'
 import {
@@ -28,6 +29,7 @@ const progress = ref(0)
 const backup = shallowRef<Backup | null>(null)
 const backupInput = ref<HTMLInputElement | null>(null)
 const mensaje = ref('')
+const confirmandoReemplazo = ref(false)
 
 async function refreshStorage() {
   storage.value = await getStorageInfo()
@@ -80,6 +82,7 @@ async function onBackupFile(event: Event) {
 async function restaurar(mode: RestoreMode) {
   const selected = backup.value
   backup.value = null
+  confirmandoReemplazo.value = false
   if (!selected || busy.value) return
   busy.value = 'Restaurando…'
   progress.value = 0
@@ -220,7 +223,7 @@ function fecha(epochMs: number) {
               : 'En los títulos que coincidan, conserva el progreso más reciente y une los tags.'
           }}
         </p>
-        <button class="btn danger block" @click="restaurar('reemplazar')">
+        <button class="btn danger block" @click="confirmandoReemplazo = true">
           {{ backup.completo ? 'Reemplazar la biblioteca' : 'Sobrescribir metadatos' }}
         </button>
         <p class="help">
@@ -232,6 +235,22 @@ function fecha(epochMs: number) {
         </p>
         <button class="btn block" @click="backup = null">Cancelar</button>
       </div>
+
+      <ConfirmDialog
+        v-if="confirmandoReemplazo"
+        :title="backup.completo ? '¿Reemplazar la biblioteca?' : '¿Sobrescribir los metadatos?'"
+        :confirm-label="backup.completo ? 'Sí, reemplazar' : 'Sí, sobrescribir'"
+        @cancel="confirmandoReemplazo = false"
+        @confirm="restaurar('reemplazar')"
+      >
+        <template v-if="backup.completo">
+          Se borrarán los <strong>{{ library.titles.length }}</strong> títulos de este dispositivo, con su progreso, y
+          quedará solo lo que hay en la copia.
+        </template>
+        <template v-else>
+          Los títulos que coincidan tomarán el estado, el progreso, los tags y el título de la copia.
+        </template>
+      </ConfirmDialog>
     </BottomSheet>
   </main>
 </template>

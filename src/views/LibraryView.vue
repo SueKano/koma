@@ -134,7 +134,10 @@ function limpiarFiltros() {
 
     <div v-else-if="library.loaded" class="empty">
       <h2>Tu biblioteca está vacía</h2>
-      <p>Importa tus archivos .cbz o .zip. Se guardan solo en este dispositivo y se leen sin conexión.</p>
+      <p>
+        Importa tus archivos .cbz o .zip, o un zip que contenga varios. Se guardan solo en este dispositivo y se leen sin
+        conexión.
+      </p>
       <button class="btn primary" @click="pickFiles">Importar archivos</button>
     </div>
 

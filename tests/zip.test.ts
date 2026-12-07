@@ -116,4 +116,13 @@ describe('zip de archivos (descarga de una carpeta de Drive)', () => {
     expect(sources.map((s) => s.name)).toEqual(['comic.cbz', 'roto.zip'])
     expect(await sources[0].read()).toBe(comic)
   })
+
+  it('rechaza una copia de seguridad con un mensaje que indica dónde restaurarla', async () => {
+    const copia = new File(
+      [zipSync({ 'manifest.json': strToU8('{}'), 'covers/a.webp': new Uint8Array([1]), 'files/a.cbz': cbzBytes(1) })],
+      'koma-copia.zip',
+    )
+    const [source] = await expandBundles([copia])
+    await expect(source.read()).rejects.toThrow(/copia de seguridad/)
+  })
 })
