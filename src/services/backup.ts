@@ -1,17 +1,17 @@
 /**
- * Copia de seguridad.
+ * Backups.
  *
- * Completa: un zip (sin compresión, ZIP64) con
- *   manifest.json          metadatos de todos los títulos
- *   covers/<id>.webp|jpg   miniaturas
- *   files/<id>.cbz         archivos originales
- * Ligera: solo el manifest.json (estados, progreso, tags y títulos).
+ * Full: a zip (uncompressed, ZIP64) with
+ *   manifest.json          metadata of every title
+ *   covers/<id>.webp|jpg   thumbnails
+ *   files/<id>.cbz         original files
+ * Light: only manifest.json (status, progress, tags and titles).
  */
 import { clampPage, ESTADOS, normalizeTags, repo, type Estado, type Title } from '../db'
 import { duplicateKey } from './import'
 import { buildZip, readEntryBlob, readZipEntries, ZipError, type ZipEntry, type ZipInput } from './zip'
 
-// Identificador heredado: no cambiarlo o las copias ya exportadas dejarían de importarse.
+// Legacy identifier: changing it would stop already exported backups from importing.
 const FORMAT = 'lector-doujins-backup'
 const VERSION = 1
 
@@ -27,7 +27,7 @@ export interface Backup {
   completo: boolean
   exportedAt: number
   titles: Title[]
-  /** Solo en copias completas. */
+  /** Full backups only. */
   source?: Blob
   entries?: Map<string, ZipEntry>
 }
@@ -74,7 +74,7 @@ export async function exportFull(onProgress?: Progress): Promise<{ blob: Blob; f
   return { blob: await buildZip(inputs, onProgress), fileName: `koma-copia-${stamp()}.zip` }
 }
 
-/** Descarga un blob como archivo (carpeta Descargas en Android). */
+/** Downloads a blob as a file (the Downloads folder on Android). */
 export function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -83,7 +83,7 @@ export function downloadBlob(blob: Blob, fileName: string): void {
   document.body.appendChild(link)
   link.click()
   link.remove()
-  // El navegador necesita la URL viva hasta que arranca la descarga.
+  // The browser needs the URL alive until the download starts.
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
@@ -138,7 +138,7 @@ function parseManifest(text: string): Omit<Backup, 'source' | 'entries'> {
   }
 }
 
-/** Abre una copia (zip completo o JSON de metadatos) sin restaurar nada todavía. */
+/** Opens a backup (full zip or metadata JSON) without restoring anything yet. */
 export async function readBackup(file: Blob): Promise<Backup> {
   const head = new Uint8Array(await file.slice(0, 2).arrayBuffer())
   const isZip = head[0] === 0x50 && head[1] === 0x4b
@@ -150,7 +150,7 @@ export async function readBackup(file: Blob): Promise<Backup> {
   return backup.completo ? { ...backup, source: file, entries } : backup
 }
 
-/** Combina metadatos: gana el que se haya leído más recientemente; los tags se unen. */
+/** Merges metadata: the most recently read one wins; the tags are combined. */
 function mergeMeta(local: Title, remote: Title, overwrite: boolean): Partial<Title> {
   const remoteWins = overwrite || (remote.fechaUltimaLectura ?? 0) > (local.fechaUltimaLectura ?? 0)
   const winner = remoteWins ? remote : local
@@ -176,7 +176,7 @@ export async function restoreBackup(backup: Backup, mode: RestoreMode, onProgres
   const { source, entries } = backup
   const full = backup.completo && source && entries
 
-  // «Reemplazar» solo vacía la biblioteca si la copia trae los archivos.
+  // 'reemplazar' (replace) only empties the library if the backup includes the files.
   if (full && mode === 'reemplazar') await repo.clear()
 
   const local = await repo.getAll()
@@ -200,7 +200,7 @@ export async function restoreBackup(backup: Backup, mode: RestoreMode, onProgres
         result.anadidos++
       }
     } else {
-      // Copia ligera: no hay archivo que restaurar para este título.
+      // Light backup: there is no file to restore for this title.
       result.omitidos++
     }
     onProgress?.(++done, backup.titles.length)

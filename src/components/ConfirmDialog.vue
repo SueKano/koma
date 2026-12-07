@@ -2,20 +2,20 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 
-/** Confirmación de una acción destructiva, centrada y por encima de todo lo demás. */
+/** Confirmation for a destructive action, centred above everything else. */
 defineProps<{ title: string; confirmLabel: string }>()
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 
 const dialog = ref<HTMLDialogElement | null>(null)
 
-// showModal() lo sube a la capa superior (encima de cualquier hoja) y deja inerte el resto de la página.
+// showModal() puts it in the top layer (above any sheet) and makes the rest of the page inert.
 onMounted(() => dialog.value?.showModal())
-// close() devuelve el foco al botón que abrió el diálogo.
+// close() gives the focus back to the button that opened the dialog.
 onBeforeUnmount(() => dialog.value?.close())
 </script>
 
 <template>
-  <!-- Escape: «cancel» lo gestiona el padre; .stop evita que llegue a la hoja de debajo y la cierre también. -->
+  <!-- Escape: the parent handles `cancel`; .stop keeps the key from reaching the sheet below and closing it too. -->
   <dialog
     ref="dialog"
     class="confirm"

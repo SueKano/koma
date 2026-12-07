@@ -3,5 +3,5 @@ import { DexieLibraryRepository, type LibraryRepository } from './repository'
 export * from './types'
 export { normalizeTags, type LibraryRepository } from './repository'
 
-/** Instancia única del repositorio usada por toda la app. */
+/** Single repository instance used by the whole app. */
 export const repo: LibraryRepository = new DexieLibraryRepository()

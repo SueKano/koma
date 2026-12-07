@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { useLibraryStore } from '../stores/library'
 
-// Un único IntersectionObserver para todas las tarjetas de la galería.
+// A single IntersectionObserver for every card in the gallery.
 const callbacks = new WeakMap<Element, () => void>()
 let observer: IntersectionObserver | null = null
 
@@ -25,8 +25,8 @@ function stopObserving(target: Element) {
 }
 
 /**
- * Carga la portada de un título solo cuando su tarjeta se acerca a la
- * pantalla y libera la URL al desmontar.
+ * Loads a title's cover only when its card gets close to the screen, and
+ * frees the URL on unmount.
  */
 export function useCover(element: Ref<Element | null>, titleId: () => string) {
   const url = ref<string>()

@@ -1,13 +1,13 @@
-/** Persistencia y uso del almacenamiento del navegador. */
+/** Persistence and usage of the browser storage. */
 
 export interface StorageInfo {
-  /** undefined si el navegador no expone la API. */
+  /** undefined if the browser does not expose the API. */
   persisted?: boolean
   usage?: number
   quota?: number
 }
 
-/** Pide que los datos no se purguen bajo presión de espacio. */
+/** Asks the browser not to purge the data when space runs low. */
 export async function requestPersistence(): Promise<boolean | undefined> {
   if (!navigator.storage?.persist) return undefined
   try {
@@ -26,7 +26,7 @@ export async function getStorageInfo(): Promise<StorageInfo> {
     info.usage = estimate?.usage
     info.quota = estimate?.quota
   } catch {
-    /* API no disponible */
+    /* API not available */
   }
   return info
 }

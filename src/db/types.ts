@@ -1,15 +1,15 @@
 export type Estado = 'sin_leer' | 'leyendo' | 'leido'
 
-/** Metadatos ligeros: es lo único que carga la galería. */
+/** Lightweight metadata: the only thing the gallery loads. */
 export interface Title {
   id: string
-  /** Editable; por defecto, el nombre del archivo sin extensión. */
+  /** Editable; defaults to the file name without its extension. */
   titulo: string
-  /** Nombre original del archivo: sirve para detectar duplicados aunque se renombre el título. */
+  /** Original file name: detects duplicates even after the title is renamed. */
   nombreArchivo: string
   numPaginas: number
   estado: Estado
-  /** Índice 0-based. */
+  /** 0-based index. */
   ultimaPagina: number
   tags: string[]
   /** Epoch ms. */
@@ -18,13 +18,13 @@ export interface Title {
   tamanoBytes: number
 }
 
-/** Miniatura de la primera página (~300 px de ancho). */
+/** Thumbnail of the first page (~300 px wide). */
 export interface Cover {
   titleId: string
   blob: Blob
 }
 
-/** Archivo original completo. */
+/** The full original file. */
 export interface StoredFile {
   titleId: string
   blob: Blob
@@ -38,7 +38,7 @@ export const ESTADO_LABEL: Record<Estado, string> = {
   leido: 'Leído',
 }
 
-/** Lleva `pagina` al rango válido (0-based) de un título con `numPaginas` páginas. */
+/** Clamps `pagina` to the valid (0-based) range of a title with `numPaginas` pages. */
 export function clampPage(pagina: number, numPaginas: number): number {
   return Math.min(Math.max(0, Math.trunc(pagina)), Math.max(0, numPaginas - 1))
 }

@@ -1,8 +1,8 @@
 import { reactive } from 'vue'
 
 /**
- * Ventana de páginas cargadas del lector. Solo mantiene vivas las URLs de las
- * páginas pedidas con `keep`; el resto se revocan para liberar memoria.
+ * Window of pages loaded in the reader. Only the URLs of the pages requested
+ * with `keep` stay alive; the rest are revoked to free memory.
  */
 export function usePageUrls(getBlob: (index: number) => Promise<Blob>, total: () => number) {
   const urls = reactive(new Map<number, string>())
@@ -20,7 +20,7 @@ export function usePageUrls(getBlob: (index: number) => Promise<Blob>, total: ()
           if (disposed || !wanted.has(index)) return
           const url = URL.createObjectURL(blob)
           urls.set(index, url)
-          // Predecodifica para que el paso de página sea inmediato.
+          // Decode ahead so turning the page is instant.
           const img = new Image()
           img.src = url
           img.decode().catch(() => {})
@@ -32,7 +32,7 @@ export function usePageUrls(getBlob: (index: number) => Promise<Blob>, total: ()
       .finally(() => loading.delete(index))
   }
 
-  /** Mantiene solo estas páginas (la primera de la lista se carga primero). */
+  /** Keeps only these pages (the first one in the list loads first). */
   function keep(indices: number[]) {
     if (disposed) return
     const pageCount = total()

@@ -32,7 +32,7 @@ const title = computed(() => library.byId(props.id))
 const total = computed(() => cbz.value?.pages.length ?? 0)
 const paged = computed(() => settings.modo === 'paginado')
 const rtl = computed(() => settings.direccion === 'rtl')
-/** En la última página de un título que aún no está leído. */
+/** On the last page of a title not yet marked as read. */
 const ofrecerLeido = computed(
   () => total.value > 0 && page.value === total.value - 1 && title.value?.estado !== 'leido',
 )
@@ -42,12 +42,12 @@ const pages = usePageUrls(
   () => total.value,
 )
 
-/** Paginado: página actual + siguiente precargada (+ anterior para volver al instante). */
+/** Paged: current page + next one preloaded (+ the previous one, to go back instantly). */
 function loadWindow() {
   if (cbz.value && paged.value) pages.keep([page.value, page.value + 1, page.value - 1])
 }
 
-// ── Progreso ──
+// ── Progress ──
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 let dirty = false
 function scheduleSave() {
@@ -77,7 +77,7 @@ function onPageChanged() {
   autoMarcarAlFinal()
 }
 
-// ── Navegación ──
+// ── Navigation ──
 function goTo(index: number) {
   const target = Math.min(Math.max(0, index), total.value - 1)
   if (target === page.value) return
@@ -93,7 +93,7 @@ function next() {
     hideUi()
     page.value++
   } else {
-    showUi.value = true // fin del título: se muestran los controles
+    showUi.value = true // end of the title: show the controls
   }
 }
 function prev() {
@@ -121,7 +121,7 @@ function onKeydown(event: KeyboardEvent) {
   else if (event.key === 'PageUp') prev()
 }
 
-// ── Pantalla completa y pantalla encendida ──
+// ── Fullscreen and screen wake lock ──
 async function toggleFullscreen() {
   try {
     if (document.fullscreenElement) await document.exitFullscreen()
@@ -139,7 +139,7 @@ async function acquireWakeLock() {
   try {
     wakeLock = await navigator.wakeLock?.request('screen')
   } catch {
-    /* no disponible o denegado */
+    /* not available or denied */
   }
 }
 function onVisibility() {
@@ -163,10 +163,10 @@ onMounted(async () => {
     if (!file) throw new Error('No se encontró el archivo de este título.')
     const opened = await openCbz(file)
     const lastPage = opened.pages.length - 1
-    // Retoma donde se dejó; un título ya leído empieza de nuevo.
+    // Resume where it was left; a title already read starts over.
     const startPage =
       saved.estado === 'leido' && saved.ultimaPagina >= lastPage ? 0 : Math.min(saved.ultimaPagina, lastPage)
-    // Abrir cuenta como empezar a leer (sin leer → leyendo, fecha de lectura).
+    // Opening counts as starting to read (unread → reading, last read date).
     await library.updateProgress(props.id, startPage)
     page.value = startPage
     slider.value = startPage + 1
@@ -226,7 +226,7 @@ onBeforeUnmount(() => {
         <AppIcon name="check" :size="18" /> Marcar como leído
       </button>
 
-      <!-- Con los controles ocultos queda siempre a la vista una salida discreta. -->
+      <!-- With the controls hidden, a discreet way out always stays visible. -->
       <button v-if="!showUi" class="exit" aria-label="Salir de la lectura" @click="back">
         <AppIcon name="back" :size="20" />
       </button>

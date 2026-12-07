@@ -1,5 +1,5 @@
-// Genera los iconos PNG de la PWA sin dependencias (solo zlib de Node).
-// Uso: pnpm icons
+// Generates the PWA PNG icons with no dependencies (only Node's zlib).
+// Usage: pnpm icons
 import { crc32, deflateSync } from 'node:zlib'
 import { writeFileSync } from 'node:fs'
 
@@ -17,7 +17,7 @@ function pngChunk(type, data) {
   return chunk
 }
 
-// Rectángulo redondeado en coordenadas 0..1; devuelve true si el punto está dentro.
+// Rounded rectangle in 0..1 coordinates; returns true if the point is inside.
 function inRoundRect(x, y, left, top, right, bottom, radius) {
   if (x < left || x > right || y < top || y > bottom) return false
   const nearestX = Math.min(Math.max(x, left + radius), right - radius)
@@ -25,10 +25,10 @@ function inRoundRect(x, y, left, top, right, bottom, radius) {
   return (x - nearestX) ** 2 + (y - nearestY) ** 2 <= radius * radius
 }
 
-// El dibujo queda dentro del 60 % central: válido también como icono maskable.
+// The drawing stays within the central 60%, so it also works as a maskable icon.
 function colorAt(x, y) {
   if (inRoundRect(x, y, 0.34, 0.3, 0.66, 0.72, 0.035)) {
-    // líneas de "texto" y marcapáginas sobre la página delantera
+    // "text" lines and a bookmark on the front page
     if (inRoundRect(x, y, 0.4, 0.4, 0.6, 0.43, 0.012)) return INK
     if (inRoundRect(x, y, 0.4, 0.48, 0.6, 0.51, 0.012)) return INK
     if (inRoundRect(x, y, 0.4, 0.56, 0.52, 0.59, 0.012)) return INK
@@ -38,7 +38,7 @@ function colorAt(x, y) {
   return BG
 }
 
-const SUPERSAMPLING = 4 // por eje, para suavizar bordes
+const SUPERSAMPLING = 4 // per axis, to smooth the edges
 const SAMPLES_PER_PIXEL = SUPERSAMPLING * SUPERSAMPLING
 
 function png(size) {
@@ -46,7 +46,7 @@ function png(size) {
   const pixels = Buffer.alloc(rowLength * size)
   for (let pixelY = 0; pixelY < size; pixelY++) {
     const rowStart = pixelY * rowLength
-    pixels[rowStart] = 0 // filtro: ninguno
+    pixels[rowStart] = 0 // filter: none
     for (let pixelX = 0; pixelX < size; pixelX++) {
       let red = 0, green = 0, blue = 0
       for (let sampleY = 0; sampleY < SUPERSAMPLING; sampleY++)
@@ -66,7 +66,7 @@ function png(size) {
   const ihdr = Buffer.alloc(13)
   ihdr.writeUInt32BE(size, 0)
   ihdr.writeUInt32BE(size, 4)
-  ihdr[8] = 8 // profundidad
+  ihdr[8] = 8 // bit depth
   ihdr[9] = 2 // RGB
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

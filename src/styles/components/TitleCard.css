@@ -1,6 +1,6 @@
 .card {
   min-width: 0;
-  /* El navegador no pinta las tarjetas fuera de pantalla. */
+  /* The browser skips painting off-screen cards. */
   content-visibility: auto;
   contain-intrinsic-size: auto 260px;
   user-select: none;

@@ -6,7 +6,7 @@ export type Orden = 'anadido' | 'lectura' | 'titulo'
 
 const collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' })
 
-/** Minúsculas y sin acentos, para que la búsqueda sea tolerante. */
+/** Lowercase and without accents, so the search is forgiving. */
 function fold(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
@@ -18,7 +18,7 @@ export function progreso(title: Title): number {
 }
 
 export const useLibraryStore = defineStore('library', () => {
-  // shallowRef: con cientos de títulos no hace falta reactividad profunda.
+  // shallowRef: hundreds of titles do not need deep reactivity.
   const titles = shallowRef<Title[]>([])
   const loaded = ref(false)
 
@@ -78,7 +78,7 @@ export const useLibraryStore = defineStore('library', () => {
     }
   })
 
-  /** El último título en estado «leyendo». */
+  /** The latest title with status 'leyendo' (reading). */
   const continuar = computed(() => {
     let best: Title | undefined
     for (const title of titles.value) {
@@ -88,7 +88,7 @@ export const useLibraryStore = defineStore('library', () => {
     return best
   })
 
-  /** Quita el filtro de tag si ya ningún título lo tiene. */
+  /** Drops the tag filter once no title has that tag any more. */
   function dropStaleTagFilter() {
     if (filtroTag.value && !allTags.value.includes(filtroTag.value)) filtroTag.value = ''
   }

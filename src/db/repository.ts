@@ -2,19 +2,19 @@ import { AppDB } from './schema'
 import { clampPage, type Estado, type Title } from './types'
 
 /**
- * Único punto de acceso a los datos. La UI y los servicios dependen de esta
- * interfaz, no de Dexie, para poder cambiar el almacenamiento más adelante.
+ * Single point of access to the data. The UI and the services depend on this
+ * interface, not on Dexie, so the storage can be swapped later.
  */
 export interface LibraryRepository {
   getAll(): Promise<Title[]>
   get(id: string): Promise<Title | undefined>
   getCover(id: string): Promise<Blob | undefined>
   getFile(id: string): Promise<Blob | undefined>
-  /** Inserta (o sustituye) un título con su archivo y, si la hay, su portada. */
+  /** Inserts (or replaces) a title with its file and, if there is one, its cover. */
   add(title: Title, file: Blob, cover?: Blob): Promise<void>
-  /** Modifica metadatos y devuelve el título actualizado. */
+  /** Changes metadata and returns the updated title. */
   update(id: string, changes: Partial<Omit<Title, 'id'>>): Promise<Title | undefined>
-  /** Guarda la página actual; un título sin leer pasa a «leyendo». */
+  /** Saves the current page; an unread title moves to 'leyendo' (reading). */
   updateProgress(id: string, pagina: number): Promise<Title | undefined>
   setEstado(id: string, estado: Estado): Promise<Title | undefined>
   rename(id: string, titulo: string): Promise<Title | undefined>
@@ -32,7 +32,7 @@ export function normalizeTags(tags: string[]): string[] {
   return [...normalized]
 }
 
-/** Copia plana de los metadatos: IndexedDB no puede clonar proxies reactivos de Vue. */
+/** Plain copy of the metadata: IndexedDB cannot clone Vue's reactive proxies. */
 function plain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
@@ -86,7 +86,7 @@ export class DexieLibraryRepository implements LibraryRepository {
   }
 
   setEstado(id: string, estado: Estado) {
-    // Volver a «sin leer» reinicia el progreso.
+    // Going back to 'sin_leer' (unread) resets the progress.
     return this.update(id, estado === 'sin_leer' ? { estado, ultimaPagina: 0 } : { estado })
   }
 

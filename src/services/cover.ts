@@ -1,4 +1,4 @@
-/** Genera la miniatura de portada a partir de la primera página. */
+/** Builds the cover thumbnail from the first page. */
 
 const COVER_WIDTH = 300
 const COVER_QUALITY = 0.8
@@ -16,7 +16,7 @@ async function decode(blob: Blob): Promise<Decoded> {
       const bitmap = await createImageBitmap(blob)
       return { source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() }
     } catch {
-      /* probar con <img> */
+      /* fall back to <img> */
     }
   }
   const url = URL.createObjectURL(blob)
@@ -57,7 +57,7 @@ export async function makeCover(page: Blob): Promise<Blob> {
     if (!context) throw new Error('Canvas no disponible')
     context.imageSmoothingQuality = 'high'
     context.drawImage(decoded.source, 0, 0, width, height)
-    // Si el navegador no sabe codificar WebP devuelve PNG: en ese caso, JPEG.
+    // A browser that cannot encode WebP returns PNG: use JPEG in that case.
     let cover = await encode(canvas, 'image/webp')
     if (!cover || cover.type !== 'image/webp') cover = await encode(canvas, 'image/jpeg')
     if (!cover) throw new Error('No se pudo codificar la portada')

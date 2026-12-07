@@ -1,6 +1,6 @@
 import { registerSW } from 'virtual:pwa-register'
 
-/** Registra el service worker (precache de la app shell, actualización automática). */
+/** Registers the service worker (app shell precache, automatic updates). */
 export function registerServiceWorker(): void {
   registerSW({ immediate: true })
 }

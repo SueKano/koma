@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 
-/** Escucha un evento global mientras el componente está montado. */
+/** Listens to a global event while the component is mounted. */
 export function useEventListener<K extends keyof WindowEventMap>(
   target: Window,
   type: K,

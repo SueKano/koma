@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Modo scroll vertical: todas las páginas en columna. Solo se cargan las
- * cercanas a la pantalla; las lejanas se descargan (lo decide el padre con
- * la lista que se emite en `near`).
+ * Vertical scroll mode: every page in one column. Only the pages near the
+ * screen are loaded; the distant ones are unloaded (the parent decides, using
+ * the list emitted in `near`).
  */
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
@@ -16,7 +16,7 @@ const emit = defineEmits<{ page: [index: number]; near: [indices: number[]]; tog
 
 const DEFAULT_RATIO = 0.7
 const scroller = ref<HTMLElement | null>(null)
-/** Proporción real (ancho/alto) de las páginas ya vistas: mantiene estable el scroll. */
+/** Real aspect ratio (width/height) of the pages already seen: keeps the scroll stable. */
 const ratios = reactive(new Map<number, number>())
 const nearPages = new Set<number>()
 let nearObserver: IntersectionObserver | undefined
@@ -52,7 +52,7 @@ onMounted(() => {
     },
     { root, rootMargin: '150% 0px' },
   )
-  // Una línea a media pantalla: la página que la cruza es la actual.
+  // A line halfway down the screen: the page crossing it is the current one.
   currentObserver = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {

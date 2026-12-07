@@ -14,7 +14,7 @@ const { url, missing } = useCover(root, () => props.title.id)
 </script>
 
 <template>
-  <!-- La pulsación larga en Android dispara «contextmenu». -->
+  <!-- A long press on Android fires `contextmenu`. -->
   <article ref="root" class="card" @contextmenu.prevent="emit('menu', title.id)">
     <button class="cover" :aria-label="`Leer ${title.titulo}`" @click="emit('open', title.id)">
       <img v-if="url" :src="url" alt="" draggable="false" decoding="async" />

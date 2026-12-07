@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Modo paginado: una página a pantalla completa con toques laterales, swipe,
- * pinch-zoom y doble toque. Los gestos se gestionan con Pointer Events para
- * que el navegador no haga zoom por su cuenta (touch-action: none).
+ * Paged mode: one full-screen page with side taps, swipe, pinch-zoom and
+ * double tap. Gestures are handled with Pointer Events so the browser does
+ * not zoom on its own (touch-action: none).
  */
 import { onBeforeUnmount, ref, watch } from 'vue'
 
@@ -56,12 +56,12 @@ function clampPan() {
   panY.value = clamp(panY.value, -maxY, maxY)
 }
 
-/** Cambia el zoom manteniendo fijo el punto (clientX, clientY). */
+/** Changes the zoom keeping the point (clientX, clientY) fixed. */
 function zoomAt(newScale: number, clientX: number, clientY: number) {
   const stageElement = stage.value
   if (!stageElement) return
   const rect = stageElement.getBoundingClientRect()
-  // Punto fijo relativo al centro del escenario.
+  // Fixed point relative to the centre of the stage.
   const fixedX = clientX - rect.left - rect.width / 2
   const fixedY = clientY - rect.top - rect.height / 2
   const nextScale = clamp(newScale, 1, MAX_SCALE)
@@ -81,7 +81,7 @@ function pinchInfo() {
   }
 }
 
-/** El borde derecho avanza en LTR y retrocede en RTL. */
+/** The right edge moves forward in LTR and back in RTL. */
 function turnFromEdge(edge: 'left' | 'right') {
   if ((edge === 'right') !== props.rtl) emit('next')
   else emit('prev')
@@ -116,7 +116,7 @@ function onPointerMove(event: PointerEvent) {
     zoomAt(pinchStartScale * (pinch.distance / pinchStartDistance), pinch.x, pinch.y)
     return
   }
-  if (pinched) return // queda un dedo tras un pinch: no es ni swipe ni toque
+  if (pinched) return // one finger left after a pinch: neither a swipe nor a tap
 
   const deltaX = event.clientX - startX
   const deltaY = event.clientY - startY
@@ -150,7 +150,7 @@ function onPointerUp(event: PointerEvent) {
   if (!moved && quick) {
     tap(event.clientX, event.clientY)
   } else if (scale.value === 1 && Math.abs(deltaX) > 56 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
-    // Como pasar una hoja: en LTR se arrastra hacia la izquierda para avanzar.
+    // Like turning a page: in LTR you drag to the left to move forward.
     turnFromEdge(deltaX < 0 ? 'right' : 'left')
   }
 }
@@ -173,7 +173,7 @@ function tap(x: number, y: number) {
   const relativeX = (x - rect.left) / rect.width
   const side = relativeX < 0.3 ? 'left' : relativeX > 0.7 ? 'right' : 'center'
   if (side !== 'center' && scale.value === 1) {
-    // Los laterales responden al instante (sin esperar un posible doble toque).
+    // The sides respond at once (without waiting for a possible double tap).
     lastTapTime = 0
     turnFromEdge(side)
     return

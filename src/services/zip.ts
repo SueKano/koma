@@ -1,11 +1,11 @@
 /**
- * Lector y escritor de ZIP con acceso aleatorio sobre un Blob.
+ * ZIP reader and writer with random access over a Blob.
  *
- * - Lectura: solo se lee el directorio central y, bajo demanda, los bytes de
- *   la entrada pedida. Nunca se carga el archivo entero en memoria.
- * - Escritura: zip sin compresión (store) compuesto como Blob de partes, de
- *   modo que los blobs originales no se copian a memoria JS. Siempre ZIP64,
- *   para que las copias de seguridad puedan superar los 4 GB.
+ * - Reading: only the central directory is read, plus the bytes of each
+ *   requested entry on demand. The whole file is never loaded into memory.
+ * - Writing: an uncompressed (store) zip built as a Blob of parts, so the
+ *   original blobs are never copied into JS memory. Always ZIP64, so
+ *   backups can go over 4 GB.
  */
 import { inflateSync } from 'fflate'
 
@@ -37,7 +37,7 @@ const U16_MAX = 0xffff
 const FLAG_UTF8 = 0x800
 const ZIP64_EXTRA_ID = 0x0001
 
-// Tamaño fijo de cada estructura, sin nombre, campo extra ni comentario.
+// Fixed size of each structure, without the name, extra field or comment.
 const LOCAL_HEADER_SIZE = 30
 const CENTRAL_HEADER_SIZE = 46
 const EOCD_SIZE = 22
@@ -50,22 +50,22 @@ async function readView(blob: Blob, start: number, end: number): Promise<DataVie
 
 function decodeName(bytes: Uint8Array, utf8Flag: boolean): string {
   if (utf8Flag) return new TextDecoder('utf-8').decode(bytes)
-  // Sin flag UTF-8 el nombre puede venir en cualquier codificación antigua.
+  // Without the UTF-8 flag the name may use any legacy encoding.
   for (const encoding of ['utf-8', 'shift_jis']) {
     try {
       return new TextDecoder(encoding, { fatal: true }).decode(bytes)
     } catch {
-      /* probar la siguiente */
+      /* try the next one */
     }
   }
   return new TextDecoder('windows-1252').decode(bytes)
 }
 
-/** Lee el directorio central y devuelve todas las entradas del zip. */
+/** Reads the central directory and returns every entry in the zip. */
 export async function readZipEntries(blob: Blob): Promise<ZipEntry[]> {
   if (blob.size < EOCD_SIZE) throw new ZipError('El archivo no es un zip válido.')
 
-  // El EOCD está al final, seguido como mucho de un comentario de 64 KiB.
+  // The EOCD is at the end, followed by at most a 64 KiB comment.
   const tailLength = Math.min(blob.size, EOCD_SIZE + U16_MAX)
   const tailStart = blob.size - tailLength
   const tail = await readView(blob, tailStart, blob.size)
@@ -120,7 +120,7 @@ export async function readZipEntries(blob: Blob): Promise<ZipEntry[]> {
     const nextPos = extraEnd + commentLength
     if (nextPos > directory.byteLength) break
 
-    // Campo extra ZIP64: solo trae los valores que desbordaron en la cabecera.
+    // ZIP64 extra field: it only holds the values that overflowed in the header.
     let fieldPos = extraStart
     while (fieldPos + 4 <= extraEnd) {
       const fieldId = directory.getUint16(fieldPos, true)
@@ -172,8 +172,8 @@ async function dataRange(blob: Blob, entry: ZipEntry): Promise<[number, number]>
 }
 
 /**
- * Devuelve el contenido de una entrada como Blob. Si la entrada está guardada
- * sin compresión es un `slice` del blob original (sin copiar a memoria).
+ * Returns the contents of an entry as a Blob. An uncompressed entry is a
+ * `slice` of the original blob (nothing is copied into memory).
  */
 export async function readEntryBlob(blob: Blob, entry: ZipEntry, type = ''): Promise<Blob> {
   const [start, end] = await dataRange(blob, entry)
@@ -191,7 +191,7 @@ export async function readEntryBlob(blob: Blob, entry: ZipEntry, type = ''): Pro
   return new Blob([inflated as Uint8Array<ArrayBuffer>], { type })
 }
 
-// ───────────────────────────── Escritura ─────────────────────────────
+// ────────────────────────────── Writing ──────────────────────────────
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256)
@@ -205,7 +205,7 @@ const CRC_TABLE = (() => {
 
 const CRC_CHUNK = 4 * 1024 * 1024
 
-/** CRC-32 de un Blob leyéndolo por trozos (memoria acotada). */
+/** CRC-32 of a Blob, read in chunks (bounded memory). */
 async function crc32OfBlob(blob: Blob, onBytes: (byteCount: number) => void): Promise<number> {
   let crc = 0xffffffff
   for (let pos = 0; pos < blob.size; pos += CRC_CHUNK) {
@@ -228,8 +228,8 @@ function dosDateTime(when: Date): [number, number] {
 }
 
 /**
- * Crea un zip sin compresión. El resultado es un Blob compuesto por las
- * cabeceras y los blobs de entrada tal cual, así que no duplica los datos.
+ * Builds an uncompressed zip. The result is a Blob made of the headers and
+ * the input blobs as they are, so the data is not duplicated.
  */
 export async function buildZip(
   inputs: ZipInput[],

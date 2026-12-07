@@ -11,7 +11,7 @@ const label = computed(() =>
 </script>
 
 <template>
-  <!-- Estado como línea de texto discreta; lo no leído se marca con un punto. -->
+  <!-- Status as a discreet line of text; unread titles get a dot. -->
   <span class="status" :class="title.estado"><i v-if="title.estado === 'sin_leer'" class="dot" />{{ label }}</span>
 </template>
 

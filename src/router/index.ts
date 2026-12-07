@@ -2,7 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import LibraryView from '../views/LibraryView.vue'
 
 export const router = createRouter({
-  // Hash history: funciona en cualquier hosting estático y offline sin reglas de servidor.
+  // Hash history: works on any static host and offline, with no server rules.
   history: createWebHashHistory(),
   routes: [
     { path: '/', name: 'library', component: LibraryView },

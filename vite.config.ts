@@ -3,7 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
-  // Rutas relativas: la app funciona servida desde la raíz o desde una subcarpeta.
+  // Relative paths: the app works when served from the root or from a subfolder.
   base: './',
   plugins: [
     vue(),

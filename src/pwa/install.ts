@@ -7,7 +7,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null
 
-/** true cuando el navegador permite ofrecer la instalación. */
+/** true when the browser lets the app offer installation. */
 export const canInstall = ref(false)
 
 export const isStandalone = ref(
@@ -29,7 +29,7 @@ export function listenForInstall(): void {
 
 export async function promptInstall(): Promise<boolean> {
   if (!deferredPrompt) return false
-  // El evento solo sirve una vez: se suelta antes de esperar al usuario.
+  // The event can only be used once: release it before waiting for the user.
   const installPrompt = deferredPrompt
   deferredPrompt = null
   canInstall.value = false

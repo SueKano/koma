@@ -11,7 +11,7 @@ interface Settings {
   installHintDismissed: boolean
 }
 
-// Clave heredada: no cambiarla o se perderían los ajustes guardados.
+// Legacy key: changing it would lose the saved settings.
 const STORAGE_KEY = 'lector:settings'
 const DEFAULTS: Settings = {
   modo: 'paginado',
@@ -34,14 +34,14 @@ function load(): Settings {
   }
 }
 
-/** Preferencias de la app (pequeñas: viven en localStorage). */
+/** App preferences (small, so they live in localStorage). */
 export const useSettingsStore = defineStore('settings', () => {
   const state = reactive(load())
   watch(state, (settings) => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
     } catch {
-      /* almacenamiento no disponible */
+      /* storage not available */
     }
   })
   return toRefs(state)

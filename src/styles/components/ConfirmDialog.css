@@ -44,7 +44,7 @@ h2 {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
-/* En rojo sólido para que no se confunda con «Cancelar». */
+/* Solid red so it cannot be mistaken for Cancel. */
 .btn.danger {
   background: var(--danger);
   color: #fff;

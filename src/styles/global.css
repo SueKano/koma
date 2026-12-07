@@ -1,4 +1,4 @@
-/* Fuente empaquetada en la app (sin peticiones externas). Solo el subconjunto latino. */
+/* Font bundled with the app (no external requests). Latin subset only. */
 @font-face {
   font-family: 'Plus Jakarta Sans';
   font-style: normal;
@@ -8,7 +8,7 @@
 }
 
 :root {
-  /* Tema claro: fondo gris azulado, tarjetas blancas y azul marino como acento. */
+  /* Light theme: blue-grey background, white cards and navy blue as the accent. */
   --bg: #f1f3f8;
   --surface: #fff;
   --surface-2: #eaeef6;
@@ -35,7 +35,7 @@
 }
 
 html {
-  /* Sin zoom accidental del navegador: el lector gestiona su propio pinch-zoom. */
+  /* No accidental browser zoom: the reader handles its own pinch-zoom. */
   touch-action: pan-x pan-y;
   background: var(--bg);
 }
@@ -162,7 +162,7 @@ a {
   }
 }
 
-/* Interruptor estilo iOS para las casillas */
+/* iOS-style switch for checkboxes */
 input[type='checkbox'].switch {
   appearance: none;
   flex: none;
