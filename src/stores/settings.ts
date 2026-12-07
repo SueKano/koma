@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { reactive, toRefs, watch } from 'vue'
+import { applyTheme, type Tema } from '../pwa/theme'
 
 export type ModoLector = 'paginado' | 'vertical'
 export type Direccion = 'ltr' | 'rtl'
@@ -9,6 +10,7 @@ interface Settings {
   direccion: Direccion
   autoMarcarLeido: boolean
   installHintDismissed: boolean
+  tema: Tema
 }
 
 // Legacy key: changing it would lose the saved settings.
@@ -18,6 +20,7 @@ const DEFAULTS: Settings = {
   direccion: 'ltr',
   autoMarcarLeido: false,
   installHintDismissed: false,
+  tema: 'auto',
 }
 
 function load(): Settings {
@@ -28,6 +31,7 @@ function load(): Settings {
       direccion: raw.direccion === 'rtl' ? 'rtl' : 'ltr',
       autoMarcarLeido: raw.autoMarcarLeido === true,
       installHintDismissed: raw.installHintDismissed === true,
+      tema: raw.tema === 'claro' || raw.tema === 'oscuro' ? raw.tema : 'auto',
     }
   } catch {
     return { ...DEFAULTS }
@@ -44,5 +48,6 @@ export const useSettingsStore = defineStore('settings', () => {
       /* storage not available */
     }
   })
+  watch(() => state.tema, applyTheme, { immediate: true })
   return toRefs(state)
 })

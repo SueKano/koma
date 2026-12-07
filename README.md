@@ -32,7 +32,7 @@ src/
   composables/ useCover (portadas perezosas), usePageUrls (ventana de páginas)
   views/       LibraryView, ReaderView, SettingsView
   components/  TitleCard, StatusBadge, ImportProgress, ReaderPaged, ReaderVertical…
-  pwa/         registro del SW, instalación, persistencia
+  pwa/         registro del SW, instalación, persistencia, tema claro/oscuro
 ```
 
 ## Notas de diseño

@@ -168,6 +168,14 @@ function fecha(epochMs: number) {
     <section>
       <h2>Aplicación</h2>
       <div class="row">
+        <span>Tema</span>
+        <select v-model="settings.tema" aria-label="Tema">
+          <option value="auto">Automático</option>
+          <option value="claro">Claro</option>
+          <option value="oscuro">Oscuro</option>
+        </select>
+      </div>
+      <div class="row">
         <span>Instalada</span>
         <strong :class="isStandalone ? 'ok' : 'muted'">{{ isStandalone ? 'Sí' : 'No' }}</strong>
       </div>

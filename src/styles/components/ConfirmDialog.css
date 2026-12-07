@@ -10,7 +10,7 @@
   animation: aparecer 0.22s ease-out;
 }
 .confirm::backdrop {
-  background: rgb(12 26 48 / 0.6);
+  background: var(--backdrop-strong);
   animation: fundido 0.2s ease-out;
 }
 .icon {
@@ -46,7 +46,7 @@ h2 {
 }
 /* Solid red so it cannot be mistaken for Cancel. */
 .btn.danger {
-  background: var(--danger);
+  background: var(--danger-solid);
   color: #fff;
   font-weight: 600;
 }

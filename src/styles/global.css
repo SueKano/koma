@@ -8,24 +8,39 @@
 }
 
 :root {
-  /* Light theme: blue-grey background, white cards and navy blue as the accent. */
-  --bg: #f1f3f8;
-  --surface: #fff;
-  --surface-2: #eaeef6;
-  --tint: #dde7fb;
-  --border: #e2e6ef;
-  --text: #0c1a30;
-  --muted: #7d8698;
-  --accent: #0c1a30;
-  --accent-ink: #fff;
-  --navy-gradient: linear-gradient(135deg, #0a1730 0%, #1a3158 100%);
-  --ok: #2f9e6e;
-  --danger: #d8453d;
+  /*
+   * Each colour is a light-dark() pair: blue-grey background, white cards and navy accent in light;
+   * deep navy in dark. color-scheme picks the side: the system's, unless Settings forces one.
+   */
+  color-scheme: light dark;
+  --bg: light-dark(#f1f3f8, #0b1220);
+  --surface: light-dark(#fff, #141d2f);
+  --surface-2: light-dark(#eaeef6, #1e2940);
+  --tint: light-dark(#dde7fb, #1b2a49);
+  --border: light-dark(#e2e6ef, #29354d);
+  --text: light-dark(#0c1a30, #e8edf6);
+  --muted: light-dark(#7d8698, #8d97aa);
+  --accent: light-dark(#0c1a30, #e8edf6);
+  --accent-ink: light-dark(#fff, #0c1a30);
+  --navy-gradient: linear-gradient(135deg, light-dark(#0a1730, #1d3766) 0%, light-dark(#1a3158, #2c4f8e) 100%);
+  --ok: light-dark(#2f9e6e, #45c48b);
+  --info: light-dark(#3f6fe0, #6e95f5);
+  /* --danger for text and icons, --danger-solid as the background of white text. */
+  --danger: light-dark(#d8453d, #ff6b61);
+  --danger-solid: light-dark(#d8453d, #c8372f);
+  --switch-off: light-dark(#d3d9e6, #34405a);
+  --backdrop: light-dark(rgb(12 26 48 / 0.35), rgb(0 0 0 / 0.5));
+  --backdrop-strong: light-dark(rgb(12 26 48 / 0.6), rgb(0 0 0 / 0.7));
   --radius: 16px;
-  --shadow: 0 6px 24px rgb(24 44 90 / 0.07);
-  color-scheme: light;
+  --shadow: 0 6px 24px light-dark(rgb(24 44 90 / 0.07), rgb(0 0 0 / 0.35));
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   -webkit-text-size-adjust: 100%;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 *,
@@ -144,7 +159,7 @@ a {
 .spinner {
   width: 28px;
   height: 28px;
-  border: 3px solid rgb(125 134 152 / 0.3);
+  border: 3px solid color-mix(in srgb, var(--muted) 30%, transparent);
   border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -171,7 +186,7 @@ input[type='checkbox'].switch {
   height: 31px;
   margin: 0;
   border-radius: 999px;
-  background: #d3d9e6;
+  background: var(--switch-off);
   transition: background 0.2s;
   cursor: pointer;
 }

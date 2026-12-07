@@ -11,7 +11,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #3f6fe0;
+  background: var(--info);
 }
 .sin_leer {
   color: var(--text);

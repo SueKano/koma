@@ -83,7 +83,7 @@
   height: 11px;
   border: 2px solid var(--bg);
   border-radius: 50%;
-  background: #3f6fe0;
+  background: var(--info);
 }
 .hint {
   display: flex;
@@ -169,7 +169,7 @@
   height: 38px;
   border-radius: 50%;
   background: #fff;
-  color: var(--text);
+  color: #0c1a30;
 }
 .tabs {
   display: flex;
