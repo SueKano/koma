@@ -5,6 +5,7 @@ import { useLibraryStore } from '../stores/library'
 import { useUiStore } from '../stores/ui'
 import AppIcon from './AppIcon.vue'
 import BottomSheet from './BottomSheet.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 const props = defineProps<{ title: Title }>()
 const emit = defineEmits<{ close: [] }>()
@@ -94,14 +95,17 @@ async function eliminar() {
       {{ title.nombreArchivo }}
     </p>
 
-    <div v-if="confirmando" class="confirm">
-      <p>¿Eliminar este título y su archivo? No se puede deshacer.</p>
-      <div class="row">
-        <button class="btn" @click="confirmando = false">Cancelar</button>
-        <button class="btn danger" @click="eliminar">Sí, eliminar</button>
-      </div>
-    </div>
-    <button v-else class="btn danger block" @click="confirmando = true">Eliminar</button>
+    <button class="btn danger block" @click="confirmando = true">Eliminar</button>
+
+    <ConfirmDialog
+      v-if="confirmando"
+      title="¿Eliminar este título?"
+      confirm-label="Sí, eliminar"
+      @cancel="confirmando = false"
+      @confirm="eliminar"
+    >
+      Se borrará <strong>{{ title.titulo }}</strong> con su archivo y su progreso de lectura.
+    </ConfirmDialog>
   </BottomSheet>
 </template>
 

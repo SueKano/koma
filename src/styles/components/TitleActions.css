@@ -50,12 +50,3 @@
   font-size: 12.5px;
   overflow-wrap: anywhere;
 }
-.confirm p {
-  margin-bottom: 10px;
-  font-size: 14px;
-}
-.row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
