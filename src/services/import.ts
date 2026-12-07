@@ -1,8 +1,8 @@
-/** Importación de CBZ/ZIP: un archivo cada vez, con errores aislados por archivo. */
+/** CBZ/ZIP import: one archive at a time, with errors isolated per archive. */
 import { repo, type Title } from '../db'
-import { isSupportedArchive, openCbz, titleFromFileName } from './cbz'
+import { baseName, imageType, isHiddenEntry, isSupportedArchive, naturalCompare, openCbz, titleFromFileName } from './cbz'
 import { makeCover } from './cover'
-import { ZipError } from './zip'
+import { readEntryBlob, readZipEntries, ZipError, type ZipEntry } from './zip'
 
 export type ImportStatus = 'pendiente' | 'procesando' | 'ok' | 'error' | 'omitido'
 
@@ -12,14 +12,22 @@ export interface ImportItem {
   error?: string
 }
 
-/** Clave de duplicado básico: mismo nombre de archivo y mismo tamaño. */
+/** One archive to import: a picked file or an archive inside a bundle. */
+export interface ImportSource {
+  name: string
+  size: number
+  /** Archive contents. Archives inside a bundle are only extracted when their turn comes. */
+  read(): Promise<Blob>
+}
+
+/** Basic duplicate key: same file name and same size. */
 export function duplicateKey(nombreArchivo: string, tamanoBytes: number): string {
   return `${nombreArchivo.toLowerCase()}\u0000${tamanoBytes}`
 }
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ZipError) return error.message
-  // Dexie envuelve el error de cuota en su propio tipo.
+  // Dexie wraps the quota error in its own type.
   const { name, inner } = (error ?? {}) as { name?: string; inner?: { name?: string } }
   if (name === 'QuotaExceededError' || inner?.name === 'QuotaExceededError') {
     return 'No queda espacio de almacenamiento en el dispositivo.'
@@ -30,19 +38,46 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message : 'Error desconocido.'
 }
 
-export async function importFile(file: File): Promise<Title> {
-  if (!isSupportedArchive(file.name)) {
+/** The .cbz/.zip archives inside a zip that has no images of its own; empty if it is a regular comic. */
+async function bundledArchives(file: File): Promise<ZipEntry[]> {
+  const entries = (await readZipEntries(file)).filter((entry) => entry.size > 0 && !isHiddenEntry(entry.name))
+  if (entries.some((entry) => imageType(entry.name))) return []
+  return entries.filter((entry) => isSupportedArchive(entry.name)).sort((a, b) => naturalCompare(a.name, b.name))
+}
+
+/**
+ * Turns the picked files into import sources. A zip holding archives instead of images
+ * (such as a Google Drive folder download) becomes one source per archive inside it.
+ */
+export async function expandBundles(files: File[]): Promise<ImportSource[]> {
+  const sources: ImportSource[] = []
+  for (const file of files) {
+    // An unreadable zip is imported as is, so the queue reports the error for that file.
+    const archives = isSupportedArchive(file.name) ? await bundledArchives(file).catch(() => []) : []
+    if (archives.length === 0) {
+      sources.push({ name: file.name, size: file.size, read: async () => file })
+    }
+    for (const entry of archives) {
+      sources.push({ name: baseName(entry.name), size: entry.size, read: () => readEntryBlob(file, entry) })
+    }
+  }
+  return sources
+}
+
+export async function importArchive(source: ImportSource): Promise<Title> {
+  if (!isSupportedArchive(source.name)) {
     throw new ZipError('Formato no soportado: solo .cbz y .zip.')
   }
+  const file = await source.read()
   const cbz = await openCbz(file)
 
-  // Si la primera página no se puede decodificar se importa igualmente, sin portada.
+  // If the first page cannot be decoded the title is still imported, without a cover.
   const cover = await cbz.pageBlob(0).then(makeCover).catch(() => undefined)
 
   const title: Title = {
     id: crypto.randomUUID(),
-    titulo: titleFromFileName(file.name),
-    nombreArchivo: file.name,
+    titulo: titleFromFileName(source.name),
+    nombreArchivo: source.name,
     numPaginas: cbz.pages.length,
     estado: 'sin_leer',
     ultimaPagina: 0,
@@ -57,21 +92,21 @@ export async function importFile(file: File): Promise<Title> {
 const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 /**
- * Cola secuencial: nunca hay más de un archivo en proceso (memoria del móvil).
- * `items` se muta en sitio para que la UI reactiva vea el avance.
+ * Sequential queue: never more than one archive in progress (phone memory).
+ * `items` is mutated in place so the reactive UI sees the progress.
  */
 export async function runImportQueue(
-  files: File[],
+  sources: ImportSource[],
   items: ImportItem[],
   onImported: (title: Title) => void,
 ): Promise<void> {
-  for (let i = 0; i < files.length; i++) {
+  for (let i = 0; i < sources.length; i++) {
     const item = items[i]
     if (item.status !== 'pendiente') continue
     item.status = 'procesando'
-    await nextFrame() // deja pintar el progreso antes del trabajo pesado
+    await nextFrame() // let the progress paint before the heavy work
     try {
-      onImported(await importFile(files[i]))
+      onImported(await importArchive(sources[i]))
       item.status = 'ok'
     } catch (error) {
       item.status = 'error'

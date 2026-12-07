@@ -1,7 +1,7 @@
-/** Lectura de CBZ/ZIP: filtra las imágenes, las ordena y las extrae bajo demanda. */
+/** CBZ/ZIP reading: picks out the images, sorts them and extracts them on demand. */
 import { readEntryBlob, readZipEntries, ZipError, type ZipEntry } from './zip'
 
-// Un Map y no un objeto: con un objeto, «x.constructor» se tomaría por imagen.
+// A Map rather than an object: with an object, «x.constructor» would count as an image.
 const IMAGE_TYPES = new Map([
   ['jpg', 'image/jpeg'],
   ['jpeg', 'image/jpeg'],
@@ -19,24 +19,32 @@ export interface CbzPage {
 
 export interface Cbz {
   pages: CbzPage[]
-  /** Extrae la página `index` del archivo guardado. */
+  /** Extracts page `index` from the stored archive. */
   pageBlob(index: number): Promise<Blob>
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
-/** Orden natural: «2.jpg» va antes que «10.jpg». */
+/** Natural order: «2.jpg» comes before «10.jpg». */
 export function naturalCompare(a: string, b: string): number {
   return collator.compare(a, b)
 }
 
-function imageType(name: string): string | undefined {
-  const baseName = name.slice(name.lastIndexOf('/') + 1)
-  // Archivos ocultos y metadatos de macOS (._foo.jpg, __MACOSX/…)
-  if (baseName.startsWith('.') || name.includes('__MACOSX/')) return undefined
-  const dotIndex = baseName.lastIndexOf('.')
-  if (dotIndex < 0) return undefined
-  return IMAGE_TYPES.get(baseName.slice(dotIndex + 1).toLowerCase())
+export function baseName(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
+/** Hidden files and macOS metadata (._foo.jpg, __MACOSX/…). */
+export function isHiddenEntry(path: string): boolean {
+  return baseName(path).startsWith('.') || path.includes('__MACOSX/')
+}
+
+/** MIME type of a zip entry if it is a visible image. */
+export function imageType(path: string): string | undefined {
+  const name = baseName(path)
+  const dotIndex = name.lastIndexOf('.')
+  if (isHiddenEntry(path) || dotIndex < 0) return undefined
+  return IMAGE_TYPES.get(name.slice(dotIndex + 1).toLowerCase())
 }
 
 export async function openCbz(blob: Blob): Promise<Cbz> {

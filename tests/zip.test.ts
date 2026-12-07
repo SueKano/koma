@@ -3,6 +3,7 @@ import { zipSync, strToU8 } from 'fflate'
 import { buildZip, readEntryBlob, readZipEntries, ZipError } from '../src/services/zip'
 import { naturalCompare, openCbz, titleFromFileName } from '../src/services/cbz'
 import { clampPage } from '../src/db/types'
+import { expandBundles } from '../src/services/import'
 
 const blobOf = (u8: Uint8Array) => new Blob([u8 as Uint8Array<ArrayBuffer>])
 const text = async (b: Blob) => new TextDecoder().decode(await b.arrayBuffer())
@@ -82,5 +83,37 @@ describe('clampPage', () => {
     expect(clampPage(-3, 10)).toBe(0)
     expect(clampPage(99, 10)).toBe(9)
     expect(clampPage(5, 0)).toBe(0)
+  })
+})
+
+describe('zip de archivos (descarga de una carpeta de Drive)', () => {
+  const cbzBytes = (pages: number) =>
+    zipSync(Object.fromEntries(Array.from({ length: pages }, (_, i) => [`${i + 1}.jpg`, new Uint8Array([i + 1])])))
+
+  it('se desdobla en un archivo por cada cbz que contiene', async () => {
+    const bundle = new File(
+      [
+        zipSync({
+          'doujins/B 10.cbz': [cbzBytes(2), { level: 6 }],
+          'doujins/B 2.cbz': [cbzBytes(3), { level: 0 }],
+          '__MACOSX/doujins/._B 2.cbz': new Uint8Array([1]),
+          'doujins/notas.txt': strToU8('x'),
+        }),
+      ],
+      'drive-download.zip',
+    )
+    const sources = await expandBundles([bundle])
+    expect(sources.map((s) => s.name)).toEqual(['B 2.cbz', 'B 10.cbz'])
+    expect((await openCbz(await sources[0].read())).pages.length).toBe(3)
+    expect((await openCbz(await sources[1].read())).pages.length).toBe(2)
+    expect(sources[1].size).toBe((await sources[1].read()).size)
+  })
+
+  it('deja como están los cómics normales y los archivos que no son zip', async () => {
+    const comic = new File([cbzBytes(2)], 'comic.cbz')
+    const broken = new File(['no es un zip'], 'roto.zip')
+    const sources = await expandBundles([comic, broken])
+    expect(sources.map((s) => s.name)).toEqual(['comic.cbz', 'roto.zip'])
+    expect(await sources[0].read()).toBe(comic)
   })
 })

@@ -33,7 +33,7 @@ const ordenes: { value: Orden; label: string }[] = [
   { value: 'titulo', label: 'Título (A–Z)' },
 ]
 const showOpciones = ref(false)
-/** Hay un orden o un tag distinto del valor por defecto. */
+/** An order or tag other than the default is active. */
 const opcionesActivas = computed(() => library.orden !== 'anadido' || !!library.filtroTag)
 
 const continuar = computed(() => library.continuar)
@@ -45,8 +45,8 @@ function pickFiles() {
 function onFiles(event: Event) {
   const input = event.target as HTMLInputElement
   const files = Array.from(input.files ?? [])
-  input.value = '' // permite volver a elegir los mismos archivos
-  importer.start(files)
+  input.value = '' // allows picking the same files again
+  void importer.start(files)
 }
 function open(id: string) {
   void router.push({ name: 'reader', params: { id } })
@@ -98,7 +98,7 @@ function limpiarFiltros() {
       </div>
 
       <button v-if="continuar" class="continue" @click="open(continuar.id)">
-        <!-- :key fuerza a recargar la portada cuando cambia el título -->
+        <!-- :key forces the cover to reload when the title changes -->
         <CoverThumb :key="continuar.id" :title-id="continuar.id" />
         <span class="continue-text">
           <small>Continuar leyendo</small>
@@ -138,7 +138,7 @@ function limpiarFiltros() {
       <button class="btn primary" @click="pickFiles">Importar archivos</button>
     </div>
 
-    <!-- Los MIME genéricos evitan que el selector de Android deje los .cbz en gris. -->
+    <!-- The generic MIME types stop the Android picker from greying out .cbz files. -->
     <input
       ref="fileInput"
       type="file"

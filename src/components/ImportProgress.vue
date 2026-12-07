@@ -10,7 +10,7 @@ const total = computed(() => importer.items.length)
 const actual = computed(() => Math.min(total.value, importer.done + 1))
 const nombresDuplicados = computed(() => {
   const selection = importer.pending
-  return selection ? [...selection.duplicados].map((index) => selection.files[index].name) : []
+  return selection ? [...selection.duplicados].map((index) => selection.sources[index].name) : []
 })
 
 function plural(cantidad: number, palabra: string) {
@@ -19,7 +19,7 @@ function plural(cantidad: number, palabra: string) {
 </script>
 
 <template>
-  <!-- Aviso de duplicados antes de empezar -->
+  <!-- Duplicates warning before starting -->
   <BottomSheet v-if="importer.pending" title="Posibles duplicados" @close="importer.resolveDuplicates('cancelar')">
     <p class="muted intro">
       {{ nombresDuplicados.length === 1 ? 'Este archivo ya está' : 'Estos archivos ya están' }}
@@ -35,7 +35,7 @@ function plural(cantidad: number, palabra: string) {
     </div>
   </BottomSheet>
 
-  <!-- Progreso de la cola -->
+  <!-- Queue progress -->
   <BottomSheet v-else-if="importer.visible" :title="importer.running ? 'Importando…' : 'Importación terminada'" @close="importer.close()">
     <p class="summary">
       <template v-if="importer.running">Archivo {{ actual }} de {{ total }}</template>
