@@ -63,10 +63,6 @@ h2 {
   color: var(--muted);
   font-size: 13px;
 }
-.stack {
-  display: grid;
-  gap: 8px;
-}
 .stack .help {
   margin: 0 0 6px;
 }

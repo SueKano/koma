@@ -12,6 +12,9 @@ const PATHS = {
   fullscreen: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
   alert: 'M12 8v5M12 16.5v.01M12 3l9.5 17h-19L12 3Z',
+  bookmark: 'M6 3.5h12v17l-6-4-6 4v-17Z',
+  tag: 'M3.5 12.5v-9h9l8.5 8.5-9 9-8.5-8.5ZM8 8v.01',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
 } as const
 
 const { size = 22 } = defineProps<{ name: keyof typeof PATHS; size?: number }>()

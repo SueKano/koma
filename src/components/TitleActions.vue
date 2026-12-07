@@ -6,15 +6,15 @@ import { useUiStore } from '../stores/ui'
 import AppIcon from './AppIcon.vue'
 import BottomSheet from './BottomSheet.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
+import TagPicker from './TagPicker.vue'
 
 const props = defineProps<{ title: Title }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; select: [id: string] }>()
 
 const library = useLibraryStore()
 const ui = useUiStore()
 
 const nombre = ref(props.title.titulo)
-const nuevoTag = ref('')
 const confirmando = ref(false)
 
 const sugerencias = computed(() => library.allTags.filter((tag) => !props.title.tags.includes(tag)).slice(0, 12))
@@ -25,14 +25,17 @@ async function guardarNombre() {
   else if (titulo !== props.title.titulo) await library.rename(props.title.id, titulo)
 }
 
-async function addTag(raw: string) {
-  const tags = raw.split(',').map((tag) => tag.trim()).filter(Boolean)
-  nuevoTag.value = ''
-  if (tags.length) await library.setTags(props.title.id, [...props.title.tags, ...tags])
+function addTags(tags: string[]) {
+  return library.setTags(props.title.id, [...props.title.tags, ...tags])
 }
 
 function removeTag(tag: string) {
   return library.setTags(props.title.id, props.title.tags.filter((existing) => existing !== tag))
+}
+
+function seleccionar() {
+  emit('select', props.title.id)
+  emit('close')
 }
 
 async function eliminar() {
@@ -68,34 +71,23 @@ async function eliminar() {
       </button>
     </div>
 
-    <label class="label" for="ta-tag">Tags</label>
+    <p class="label">Tags</p>
     <div v-if="title.tags.length" class="chips">
       <button v-for="tag in title.tags" :key="tag" class="chip on" :aria-label="`Quitar ${tag}`" @click="removeTag(tag)">
         {{ tag }} <AppIcon name="close" :size="13" />
       </button>
     </div>
-    <form class="tag-form" @submit.prevent="addTag(nuevoTag)">
-      <input
-        id="ta-tag"
-        v-model="nuevoTag"
-        class="field"
-        placeholder="Añadir tag (separa con comas)"
-        enterkeyhint="done"
-        autocomplete="off"
-        autocapitalize="none"
-      />
-      <button class="btn" type="submit" :disabled="!nuevoTag.trim()">Añadir</button>
-    </form>
-    <div v-if="sugerencias.length" class="chips">
-      <button v-for="tag in sugerencias" :key="tag" class="chip" @click="addTag(tag)">+ {{ tag }}</button>
-    </div>
+    <TagPicker :suggestions="sugerencias" @add="addTags" />
 
     <p class="info muted">
       {{ title.numPaginas }} páginas · {{ (title.tamanoBytes / 1048576).toFixed(1) }} MB ·
       {{ title.nombreArchivo }}
     </p>
 
-    <button class="btn danger block" @click="confirmando = true">Eliminar</button>
+    <div class="stack">
+      <button class="btn block" @click="seleccionar">Seleccionar varios</button>
+      <button class="btn danger block" @click="confirmando = true">Eliminar</button>
+    </div>
 
     <ConfirmDialog
       v-if="confirmando"

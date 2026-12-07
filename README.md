@@ -33,6 +33,7 @@ src/
   views/       LibraryView, ReaderView, SettingsView
   components/  TitleCard, StatusBadge, ImportProgress, ReaderPaged, ReaderVertical…
   pwa/         registro del SW, instalación, persistencia, tema claro/oscuro
+  utils/       utilidades de texto
 ```
 
 ## Notas de diseño

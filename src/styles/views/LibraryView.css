@@ -16,6 +16,19 @@
   letter-spacing: -0.03em;
   line-height: 1.1;
 }
+/* Room for the floating selection bar under the last row. */
+.library.selecting {
+  padding-bottom: calc(110px + env(safe-area-inset-bottom));
+}
+.topbar.selection {
+  justify-content: flex-start;
+  gap: 6px;
+  margin-left: -10px;
+}
+.topbar.selection h1 {
+  flex: 1;
+  font-size: 22px;
+}
 .tools {
   display: flex;
   gap: 10px;

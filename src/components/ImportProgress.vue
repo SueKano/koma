@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useImportStore } from '../stores/import'
 import AppIcon from './AppIcon.vue'
 import BottomSheet from './BottomSheet.vue'
+import { plural } from '../utils/plural'
 
 const importer = useImportStore()
 
@@ -12,10 +13,6 @@ const nombresDuplicados = computed(() => {
   const selection = importer.pending
   return selection ? [...selection.duplicados].map((index) => selection.sources[index].name) : []
 })
-
-function plural(cantidad: number, palabra: string) {
-  return `${cantidad} ${palabra}${cantidad === 1 ? '' : 's'}`
-}
 </script>
 
 <template>

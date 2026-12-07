@@ -1,0 +1,41 @@
+.selection-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  width: min(100% - 32px, 420px);
+  padding: 6px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 10px 32px rgb(0 0 0 / 0.22);
+  transform: translateX(-50%);
+  animation: subir 0.2s ease-out;
+}
+.selection-bar button {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-height: 58px;
+  padding: 8px 4px 6px;
+  border-radius: 18px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.selection-bar button:active {
+  background: var(--surface-2);
+}
+.selection-bar button:disabled {
+  opacity: 0.5;
+}
+.selection-bar .danger {
+  color: var(--danger);
+}
+@keyframes subir {
+  from {
+    transform: translate(-50%, 16px);
+    opacity: 0;
+  }
+}

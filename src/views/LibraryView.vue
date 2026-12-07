@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import BottomSheet from '../components/BottomSheet.vue'
 import CoverThumb from '../components/CoverThumb.vue'
+import SelectionBar from '../components/SelectionBar.vue'
 import TitleActions from '../components/TitleActions.vue'
 import TitleCard from '../components/TitleCard.vue'
 import { ESTADO_LABEL, type Estado } from '../db'
@@ -11,6 +12,7 @@ import { canInstall, promptInstall } from '../pwa/install'
 import { useImportStore } from '../stores/import'
 import { progreso, useLibraryStore, type Orden } from '../stores/library'
 import { useSettingsStore } from '../stores/settings'
+import { plural } from '../utils/plural'
 
 const router = useRouter()
 const library = useLibraryStore()
@@ -37,6 +39,22 @@ const showOpciones = ref(false)
 const opcionesActivas = computed(() => library.orden !== 'anadido' || !!library.filtroTag)
 
 const continuar = computed(() => library.continuar)
+
+const seleccion = ref(new Set<string>())
+/** Selected titles that still exist; selection mode lasts while there is at least one. */
+const seleccionados = computed(() => library.titles.filter((title) => seleccion.value.has(title.id)))
+const seleccionando = computed(() => seleccionados.value.length > 0)
+const todosSeleccionados = computed(() => library.visibles.every((title) => seleccion.value.has(title.id)))
+
+function alternar(id: string) {
+  if (!seleccion.value.delete(id)) seleccion.value.add(id)
+}
+function seleccionarTodos() {
+  for (const title of library.visibles) seleccion.value.add(title.id)
+}
+function salirSeleccion() {
+  seleccion.value.clear()
+}
 onMounted(() => library.load())
 
 function pickFiles() {
@@ -60,8 +78,17 @@ function limpiarFiltros() {
 </script>
 
 <template>
-  <main class="library">
-    <header class="topbar">
+  <main class="library" :class="{ selecting: seleccionando }">
+    <header v-if="seleccionando" class="topbar selection">
+      <button class="icon-btn" aria-label="Salir de la selección" @click="salirSeleccion">
+        <AppIcon name="close" />
+      </button>
+      <h1>{{ plural(seleccionados.length, 'seleccionado') }}</h1>
+      <button class="link" @click="todosSeleccionados ? salirSeleccion() : seleccionarTodos()">
+        {{ todosSeleccionados ? 'Ninguno' : 'Todos' }}
+      </button>
+    </header>
+    <header v-else class="topbar">
       <h1>Biblioteca</h1>
       <div class="tools">
         <button class="round" aria-label="Importar archivos" :disabled="importer.running" @click="pickFiles">
@@ -124,7 +151,16 @@ function limpiarFiltros() {
       </div>
 
       <div v-if="library.visibles.length" class="grid">
-        <TitleCard v-for="title in library.visibles" :key="title.id" :title="title" @open="open" @menu="menuId = $event" />
+        <TitleCard
+          v-for="title in library.visibles"
+          :key="title.id"
+          :title="title"
+          :seleccionando="seleccionando"
+          :seleccionado="seleccion.has(title.id)"
+          @open="open"
+          @menu="menuId = $event"
+          @select="alternar"
+        />
       </div>
       <div v-else class="empty small">
         <p>Ningún título coincide.</p>
@@ -178,7 +214,8 @@ function limpiarFiltros() {
       <button class="btn primary block done" @click="showOpciones = false">Listo</button>
     </BottomSheet>
 
-    <TitleActions v-if="menuTitle" :key="menuTitle.id" :title="menuTitle" @close="menuId = null" />
+    <TitleActions v-if="menuTitle" :key="menuTitle.id" :title="menuTitle" @close="menuId = null" @select="alternar" />
+    <SelectionBar v-if="seleccionando" :titles="seleccionados" @done="salirSeleccion" />
   </main>
 </template>
 
