@@ -32,8 +32,8 @@ export function errorMessage(error: unknown): string {
   if (name === 'QuotaExceededError' || inner?.name === 'QuotaExceededError') {
     return 'No queda espacio de almacenamiento en el dispositivo.'
   }
-  if (error instanceof DOMException && name === 'NotReadableError') {
-    return 'No se pudo leer el archivo (¿se ha movido o borrado?).'
+  if (error instanceof DOMException && (name === 'NotReadableError' || name === 'NotFoundError')) {
+    return 'No se pudo leer el archivo (¿se ha movido, borrado o está en la nube?).'
   }
   return error instanceof Error && error.message ? error.message : 'Error desconocido.'
 }
@@ -48,6 +48,11 @@ function bundledArchives(entries: ZipEntry[]): ZipEntry[] {
   const visible = entries.filter((entry) => entry.size > 0 && !isHiddenEntry(entry.name))
   if (visible.some((entry) => imageType(entry.name))) return []
   return visible.filter((entry) => isSupportedArchive(entry.name)).sort((a, b) => naturalCompare(a.name, b.name))
+}
+
+/** Copies a File-backed slice into memory so IndexedDB on mobile does not fail with NotFoundError. */
+async function materialize(blob: Blob): Promise<Blob> {
+  return new Blob([await blob.arrayBuffer()], { type: blob.type })
 }
 
 /**
@@ -69,7 +74,14 @@ export async function expandBundles(files: File[]): Promise<ImportSource[]> {
       sources.push({ name: file.name, size: file.size, read: async () => file })
     }
     for (const entry of archives) {
-      sources.push({ name: baseName(entry.name), size: entry.size, read: () => readEntryBlob(file, entry) })
+      sources.push({
+        name: baseName(entry.name),
+        size: entry.size,
+        read: async () => {
+          const blob = await readEntryBlob(file, entry)
+          return entry.method === 0 ? materialize(blob) : blob
+        },
+      })
     }
   }
   return sources

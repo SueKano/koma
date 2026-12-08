@@ -163,10 +163,16 @@ function mergeMeta(local: Title, remote: Title, overwrite: boolean): Partial<Tit
   }
 }
 
+/** Copies a File-backed slice into memory so IndexedDB on mobile does not fail with NotFoundError. */
+async function readOwnedBlob(source: Blob, entry: ZipEntry, type: string): Promise<Blob> {
+  const blob = await readEntryBlob(source, entry, type)
+  return entry.method === 0 ? new Blob([await blob.arrayBuffer()], { type }) : blob
+}
+
 async function readCover(source: Blob, entries: Map<string, ZipEntry>, id: string): Promise<Blob | undefined> {
   for (const type of ['image/webp', 'image/jpeg']) {
     const entry = entries.get(coverPath(id, type))
-    if (entry) return readEntryBlob(source, entry, type)
+    if (entry) return readOwnedBlob(source, entry, type)
   }
   return undefined
 }
@@ -194,7 +200,7 @@ export async function restoreBackup(backup: Backup, mode: RestoreMode, onProgres
       if (!fileEntry) {
         result.omitidos++
       } else {
-        const file = await readEntryBlob(source, fileEntry, 'application/vnd.comicbook+zip')
+        const file = await readOwnedBlob(source, fileEntry, 'application/vnd.comicbook+zip')
         await repo.add(remote, file, await readCover(source, entries, remote.id))
         byId.set(remote.id, remote)
         result.anadidos++
