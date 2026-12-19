@@ -66,6 +66,20 @@ describe('cbz', () => {
     expect((await cbz.pageBlob(1)).type).toBe('image/jpeg')
   })
 
+  it('cada página devuelve su propio contenido, con y sin compresión', async () => {
+    const zip = blobOf(
+      zipSync({
+        '1.jpg': [strToU8('página uno'), { level: 0 }],
+        '2.jpg': [strToU8('página dos '.repeat(50)), { level: 9 }],
+        '3.jpg': [strToU8('página tres'), { level: 0 }],
+      }),
+    )
+    const cbz = await openCbz(zip)
+    const pages = await Promise.all([2, 0, 1].map((index) => cbz.pageBlob(index)))
+    expect(await Promise.all(pages.map(text))).toEqual(['página tres', 'página uno', 'página dos '.repeat(50)])
+    expect(pages.map((page) => page.type)).toEqual(['image/jpeg', 'image/jpeg', 'image/jpeg'])
+  })
+
   it('falla con un mensaje claro si no hay imágenes', async () => {
     const zip = blobOf(zipSync({ 'leeme.txt': strToU8('nada') }))
     await expect(openCbz(zip)).rejects.toThrow(/no contiene imágenes/)

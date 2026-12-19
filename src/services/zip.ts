@@ -191,6 +191,18 @@ export async function readEntryBlob(blob: Blob, entry: ZipEntry, type = ''): Pro
   return new Blob([inflated as Uint8Array<ArrayBuffer>], { type })
 }
 
+/**
+ * Like `readEntryBlob`, but an uncompressed entry is copied into memory
+ * instead of being a slice of `source`. Mobile Chrome mishandles slices of
+ * disk-backed blobs (a File, or a blob read from IndexedDB): storing one fails
+ * with NotFoundError, and the vertical reader showed one page in place of
+ * another.
+ */
+export async function readOwnedBlob(source: Blob, entry: ZipEntry, type = ''): Promise<Blob> {
+  const blob = await readEntryBlob(source, entry, type)
+  return entry.method === 0 ? new Blob([await blob.arrayBuffer()], { type }) : blob
+}
+
 // ────────────────────────────── Writing ──────────────────────────────
 
 const CRC_TABLE = (() => {

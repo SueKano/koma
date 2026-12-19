@@ -1,5 +1,5 @@
 /** CBZ/ZIP reading: picks out the images, sorts them and extracts them on demand. */
-import { readEntryBlob, readZipEntries, ZipError, type ZipEntry } from './zip'
+import { readOwnedBlob, readZipEntries, ZipError, type ZipEntry } from './zip'
 
 // A Map rather than an object: with an object, «x.constructor» would count as an image.
 const IMAGE_TYPES = new Map([
@@ -62,7 +62,7 @@ export async function openCbz(blob: Blob): Promise<Cbz> {
     pageBlob(index) {
       const page = pages[index]
       if (!page) return Promise.reject(new ZipError('Página fuera de rango.'))
-      return readEntryBlob(blob, page.entry, page.type)
+      return readOwnedBlob(blob, page.entry, page.type)
     },
   }
 }

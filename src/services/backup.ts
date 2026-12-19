@@ -9,7 +9,7 @@
  */
 import { clampPage, ESTADOS, normalizeTags, repo, type Estado, type Title } from '../db'
 import { duplicateKey } from './import'
-import { buildZip, readEntryBlob, readZipEntries, ZipError, type ZipEntry, type ZipInput } from './zip'
+import { buildZip, readEntryBlob, readOwnedBlob, readZipEntries, ZipError, type ZipEntry, type ZipInput } from './zip'
 
 // Legacy identifier: changing it would stop already exported backups from importing.
 const FORMAT = 'lector-doujins-backup'
@@ -161,12 +161,6 @@ function mergeMeta(local: Title, remote: Title, overwrite: boolean): Partial<Tit
     fechaUltimaLectura: winner.fechaUltimaLectura,
     tags: overwrite ? remote.tags : normalizeTags([...local.tags, ...remote.tags]),
   }
-}
-
-/** Copies a File-backed slice into memory so IndexedDB on mobile does not fail with NotFoundError. */
-async function readOwnedBlob(source: Blob, entry: ZipEntry, type: string): Promise<Blob> {
-  const blob = await readEntryBlob(source, entry, type)
-  return entry.method === 0 ? new Blob([await blob.arrayBuffer()], { type }) : blob
 }
 
 async function readCover(source: Blob, entries: Map<string, ZipEntry>, id: string): Promise<Blob | undefined> {
